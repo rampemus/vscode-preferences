@@ -20,8 +20,21 @@ vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter" }, {
   end,
 })
 
+local diagnostic_highlights = {}
+local diagnostic_colors = {
+  error = "#e86671",
+  warning = "#e5c07b",
+  hint = "#c678dd",
+}
+for key, color in pairs(diagnostic_colors) do
+  for _, suffix in ipairs({ "", "_visible", "_selected" }) do
+    diagnostic_highlights[key .. "_diagnostic" .. suffix] = { fg = color }
+  end
+end
+
 local max_name_length = 40
 require("bufferline").setup({
+  highlights = diagnostic_highlights,
   options = {
     max_name_length,
     name_formatter = function(buf)
@@ -74,8 +87,8 @@ require("bufferline").setup({
       },
     },
     always_show_bufferline = false,
-    diagnostics_indicator = function(_, level)
-      return level:match("error") and "" or ""
+    diagnostics_indicator = function(count, _)
+      return "" .. count
     end,
   },
 })
