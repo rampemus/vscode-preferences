@@ -93,6 +93,17 @@ local servers = {
       "typescriptreact",
       "typescript.tsx",
     },
+    handlers = {
+      -- Hide "'React' is declared but its value is never read" (react-jsx runtime)
+      ["textDocument/publishDiagnostics"] = function(err, result, ctx)
+        if result and result.diagnostics then
+          result.diagnostics = vim.tbl_filter(function(diagnostic)
+            return not (diagnostic.code == 6133 and diagnostic.message:find("'React'", 1, true))
+          end, result.diagnostics)
+        end
+        vim.lsp.handlers["textDocument/publishDiagnostics"](err, result, ctx)
+      end,
+    },
   },
   eslint = {
     filetypes = {

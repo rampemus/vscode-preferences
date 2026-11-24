@@ -257,7 +257,7 @@ nmap("<leader>gad", function()
 end, "git diff against first/nth commit")
 nmap("<leader>gab", function()
   vim.cmd("DiffviewOpen " .. trunk_base())
-end, "git diff against default branch")
+end, "git diff against default base branch")
 
 -- blame.nvim: git blame overlay (disabled in firenvim)
 vim.pack.add({ gh("FabijanZulj/blame.nvim") })
