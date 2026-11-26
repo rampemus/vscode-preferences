@@ -31,7 +31,7 @@
       "src": "https://github.com/glacambre/firenvim"
     },
     "fyler.nvim": {
-      "rev": "bc1f8e420f566dd3b3db1f0aff2e6932947bdd71",
+      "rev": "8fe34a34fdd307ee762a2099be90b259fce39d21",
       "src": "https://github.com/A7Lavinraj/fyler.nvim"
     },
     "gitsigns.nvim": {
