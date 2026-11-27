@@ -258,6 +258,29 @@ end, "git diff against first/nth commit")
 nmap("<leader>gab", function()
   vim.cmd("DiffviewOpen " .. trunk_base())
 end, "git diff against default base branch")
+-- Test files: unit specs, snapshots, mocks, test helpers and e2e apps
+local test_globs = {
+  "**/*.spec.*",
+  "**/*.test.*",
+  "**/*.snap",
+  "**/test-setup.*",
+  "**/__tests__/**",
+  "**/__mocks__/**",
+  "**/testing/**",
+  "**/e2e/**",
+  "**/*-e2e*/**",
+}
+local function test_pathspecs(magic)
+  return table.concat(vim.tbl_map(function(g)
+    return ":(" .. magic .. ")" .. g
+  end, test_globs), " ")
+end
+nmap("<leader>gaf", function()
+  vim.cmd("DiffviewOpen " .. trunk_base() .. " -- " .. test_pathspecs("exclude,glob"))
+end, "git diff feature changes against default base branch")
+nmap("<leader>gat", function()
+  vim.cmd("DiffviewOpen " .. trunk_base() .. " -- " .. test_pathspecs("glob"))
+end, "git diff test changes against default base branch")
 
 -- blame.nvim: git blame overlay (disabled in firenvim)
 vim.pack.add({ gh("FabijanZulj/blame.nvim") })
