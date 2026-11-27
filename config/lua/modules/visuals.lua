@@ -96,6 +96,7 @@ require("scrollbar").setup({
   },
   providers = {
     cursor = false,
+    marks = false,
     gitsigns = true,
   },
   marks = {
