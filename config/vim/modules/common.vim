@@ -146,7 +146,7 @@ if !exists('g:vscode')
 			set signcolumn=yes
 			set colorcolumn=81
 
-			autocmd BufEnter,WinEnter * if &filetype == 'toggleterm' | set colorcolumn=0 | endif
+			autocmd BufEnter,WinEnter * if &filetype == 'toggleterm' | setlocal colorcolumn= | endif
 		else
 			:highlight CursorLine cterm=NONE ctermbg=DarkBlue
 
