@@ -1,0 +1,25 @@
+{
+  "description": "Global application shortcuts",
+  "manipulators": [
+    {
+      "description": "open slack and toggle huddle mute instead of minimize",
+      "from": {
+        "key_code": "m",
+        "modifiers": { "mandatory": ["command"] }
+      },
+      "to": [{ "shell_command": "open -a slack" }],
+      "to_delayed_action": {
+        "to_if_invoked": [
+          {
+            "key_code": "spacebar",
+            "modifiers": ["command", "shift"]
+          }
+        ]
+      },
+      "parameters": {
+        "basic.to_delayed_action_delay_milliseconds": 300
+      },
+      "type": "basic"
+    }
+  ]
+}
