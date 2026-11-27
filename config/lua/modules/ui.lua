@@ -258,7 +258,7 @@ end, "git diff against first/nth commit")
 nmap("<leader>gab", function()
   vim.cmd("DiffviewOpen " .. trunk_base())
 end, "git diff against default base branch")
--- Test files: unit specs, snapshots, mocks, test helpers and e2e apps
+
 local test_globs = {
   "**/*.spec.*",
   "**/*.test.*",

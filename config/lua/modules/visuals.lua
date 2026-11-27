@@ -65,10 +65,10 @@ require("virt-column").setup({
 vim.pack.add({ gh("kevinhwang91/nvim-hlslens") })
 vim.pack.add({ gh("petertriho/nvim-scrollbar") })
 
-require("scrollbar.handlers.search").setup({
+-- scrollbar v2 draws search marks itself; hlslens only for n/N lens
+require("hlslens").setup({
   override_lens = function() end,
 })
-require("hlslens").enable()
 
 local options = { noremap = true, silent = true }
 local normal = function(arg, count)
@@ -91,15 +91,10 @@ vim.keymap.set("n", "n", normal("n", true), options)
 vim.keymap.set("n", "N", normal("N", true), options)
 
 require("scrollbar").setup({
-  excluded_buftypes = {
-    "terminal",
-    "nofile",
+  exclude = {
+    buftypes = { "terminal", "nofile" },
   },
-  handle = {
-    highlight = "Cursor",
-    blend = 90,
-  },
-  handlers = {
+  providers = {
     cursor = false,
     gitsigns = true,
   },
@@ -108,7 +103,13 @@ require("scrollbar").setup({
       text = "┆",
     },
     Search = {
-      color = "#5c6370",
+      highlight = { fg = "#5c6370" },
+    },
+  },
+  scrollbar = {
+    thumb = {
+      highlight = "Cursor",
+      blend = 90,
     },
   },
 })

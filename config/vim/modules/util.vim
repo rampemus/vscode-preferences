@@ -99,7 +99,8 @@ function UtilFiletype(...)
 endfunction
 
 function SplitMode()
-	let windows = getwininfo()
+	" Ignore floating windows, e.g. nvim-scrollbar
+	let windows = filter(getwininfo(), {_, w -> win_gettype(w.winid) !=# 'popup'})
 
 	let utilWindows = 0
 	for window in windows
