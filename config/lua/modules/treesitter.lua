@@ -53,7 +53,16 @@ local function treesitter_try_attach(buf, language)
     return
   end
   -- Enable syntax highlighting and other treesitter features
-  vim.treesitter.start(buf, language)
+  local ok = pcall(vim.treesitter.start, buf, language)
+  if not ok then
+    -- Queries newer than the parser fail with "Invalid node type". The old parser stays loaded until restart
+    require("nvim-treesitter").update(language):await(function()
+      vim.schedule(function()
+        vim.notify(("Treesitter %s parser rebuilt, restart Neovim"):format(language), vim.log.levels.WARN)
+      end)
+    end)
+    return
+  end
 
   -- Enable treesitter based folds
   local has_indent_query = vim.treesitter.query.get(language, "indents") ~= nil
