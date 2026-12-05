@@ -112,6 +112,10 @@ require("scrollbar").setup({
       highlight = "Cursor",
       blend = 90,
     },
+    -- nvim 0.12 has no 'wrapcolumn', so pad wrapped lines to keep text off the bar
+    overlap = {
+      reserve = "virtual_text",
+    },
   },
 })
 
