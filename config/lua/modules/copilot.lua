@@ -172,6 +172,9 @@ local function start_claude_term()
   vim.api.nvim_set_option_value("filetype", "claude-code", { buf = buf })
 
   vim.keymap.set("t", "<Esc>", [[<C-\><C-n>]], { buffer = buf })
+  vim.keymap.set("t", "<C-q>", function()
+    vim.api.nvim_chan_send(vim.bo[buf].channel, "\27")
+  end, { buffer = buf, desc = "Send Esc to claude terminal" })
   map_terminal_edit(buf)
   -- Reuse this terminal's split-below buffer; create it only once
   map_write(buf, function()
