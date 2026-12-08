@@ -87,6 +87,9 @@ local function map_terminal_edit(buf, fallback)
         then
           delta = 0
         end
+        -- Stop at the prompt marker: extra Left in an empty claude-code prompt opens the session list
+        local prompt = line:match("^%s*❯%s?") or line:match("^%s*>%s?") or line:match("^%s*")
+        delta = math.max(delta, math.min(0, vim.fn.strchars(prompt) - chars(cur[2])))
         if delta ~= 0 then
           local key = delta < 0 and "\27[D" or "\27[C"
           vim.api.nvim_chan_send(chan, key:rep(math.abs(delta)))

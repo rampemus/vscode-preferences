@@ -42,6 +42,8 @@ end
 
 local claude_bufnr = nil
 local claude_winid = nil
+-- Main claude buffer per mode ("container" or "host"); claude_bufnr is the last opened one
+local main_bufs = {}
 
 vim.g.claude_running = false
 vim.g.claude_generating = false
@@ -153,13 +155,29 @@ local function claude_alive(buf)
   return buf and vim.api.nvim_buf_is_valid(buf) and vim.fn.jobwait({ vim.bo[buf].channel }, 0)[1] == -1
 end
 
--- Start claude in current window; first one is main session, rest are extra splits
-local function start_claude_term()
-  local is_main = not (claude_bufnr and vim.api.nvim_buf_is_valid(claude_bufnr))
+-- Nearest dir from cwd up that has .devcontainer/devcontainer.json
+local function devcontainer_root()
+  -- vim.fs.root returns the marker's dirname, so this is <root>/.devcontainer
+  local dir = vim.fs.root(vim.fn.getcwd(), ".devcontainer/devcontainer.json")
+  return dir and vim.fs.dirname(dir)
+end
+
+local function claude_cmd(mode)
+  local session = "--session-id=" .. new_uuid()
+  if mode == "container" then
+    local cli = "npx -y @devcontainers/cli %s --workspace-folder "
+      .. vim.fn.shellescape(devcontainer_root())
+      .. " --docker-path podman"
+    -- up is a no-op when the container already runs
+    return cli:format("up") .. " && " .. cli:format("exec") .. " claude " .. session
+  end
+  return (vim.fn.executable("claude") == 1 and "claude " or "copilot ") .. session
+end
+
+-- Start claude in current window; is_main for the toggled session, false for extra splits
+local function start_claude_term(mode, is_main)
   vim.cmd("enew")
-  local cmd = vim.fn.executable("claude") == 1 and ("claude --session-id=" .. new_uuid())
-    or ("copilot --session-id=" .. new_uuid())
-  vim.fn.jobstart(cmd, {
+  vim.fn.jobstart(claude_cmd(mode), {
     term = true,
     on_exit = function()
       if is_main then
@@ -189,7 +207,8 @@ local function start_claude_term()
       end
     else
       vim.cmd("belowright split")
-      below_bufs[buf] = start_claude_term()
+      -- Split is always a host session, also under a container main
+      below_bufs[buf] = start_claude_term("host", false)
     end
     vim.cmd("startinsert")
   end, "Claude terminal below on :write")
@@ -222,6 +241,7 @@ local function start_claude_term()
   -- Auto-yes timer only drives main session
   if is_main then
     vim.g.claude_running = true
+    main_bufs[mode] = buf
     claude_bufnr = buf
     vim.keymap.set({ "n" }, "<C-y>", function()
       set_claude_yes(not vim.g.claude_yes)
@@ -233,7 +253,12 @@ local function start_claude_term()
   return buf
 end
 
-local function open_claude_term()
+-- Open main claude of mode; returns its window, nil when container mode has no devcontainer
+local function open_claude_term(mode)
+  if mode == "container" and not devcontainer_root() then
+    vim.notify("No .devcontainer/devcontainer.json above " .. vim.fn.getcwd(), vim.log.levels.ERROR)
+    return nil
+  end
   local other_wins = 0
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     local ft = vim.bo[vim.api.nvim_win_get_buf(win)].filetype
@@ -244,67 +269,56 @@ local function open_claude_term()
   local width = other_wins == 1 and math.floor(vim.o.columns / 2) or center(vim.o.columns)
   vim.cmd("vertical botright " .. width .. "split")
 
-  if claude_bufnr and vim.api.nvim_buf_is_valid(claude_bufnr) then
-    vim.api.nvim_win_set_buf(0, claude_bufnr)
+  local main = main_bufs[mode]
+  if main and vim.api.nvim_buf_is_valid(main) then
+    vim.api.nvim_win_set_buf(0, main)
+    claude_bufnr = main
   else
-    start_claude_term()
+    start_claude_term(mode, true)
   end
   claude_winid = vim.api.nvim_get_current_win()
   vim.cmd("startinsert")
+  return claude_winid
 end
 
 local feedtermcode = function(keys, mode)
   vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(keys, true, false, true), mode, true)
 end
 
--- Toggle main claude terminal together with its split-below terminal
-vim.keymap.set({ "n" }, "cc", function()
+-- Toggle main claude terminal of mode together with its split-below terminal
+local function toggle_claude_term(mode)
+  -- Close the open main (any mode) and its below window
   local below_buf = claude_bufnr and below_bufs[claude_bufnr]
   local below_win = below_buf and vim.fn.bufwinid(below_buf) or -1
+  if below_win ~= -1 then
+    vim.api.nvim_win_close(below_win, false)
+  end
   if claude_winid and vim.api.nvim_win_is_valid(claude_winid) then
-    if below_win ~= -1 then
-      vim.api.nvim_win_close(below_win, false)
-    end
     vim.api.nvim_win_close(claude_winid, false)
     claude_winid = nil
-  else
-    -- Close stray below window so it reopens under main
-    if below_win ~= -1 then
-      vim.api.nvim_win_close(below_win, false)
-    end
-    open_claude_term()
-    if below_buf and claude_alive(below_buf) then
-      vim.cmd("belowright split")
-      vim.api.nvim_win_set_buf(0, below_buf)
-      if claude_winid then
-        vim.api.nvim_set_current_win(claude_winid)
-      end
-    end
-    feedtermcode("<C-\\><C-n>", "n")
+    return
   end
-end, { desc = "Toggle Claude terminal" })
 
-vim.keymap.set({ "n" }, "cr", function()
-  if claude_winid and vim.api.nvim_win_is_valid(claude_winid) then
-    vim.api.nvim_win_close(claude_winid, false)
-    claude_winid = nil
+  local win = open_claude_term(mode)
+  if not win then
+    return
   end
-  open_claude_term()
-  vim.api.nvim_feedkeys("/resume", "i", true)
-  vim.defer_fn(function()
-    feedtermcode("<CR>", "i")
-  end, 0)
-end, { desc = "Resume Claude terminal session" })
+  below_buf = below_bufs[claude_bufnr]
+  if below_buf and claude_alive(below_buf) then
+    vim.cmd("belowright split")
+    vim.api.nvim_win_set_buf(0, below_buf)
+    vim.api.nvim_set_current_win(win)
+  end
+  feedtermcode("<C-\\><C-n>", "n")
+end
 
-vim.keymap.set({ "n", "v" }, "cf", function()
-  vim.fn.CopyFilePath(vim.fn.visualmode() == "V" and 1 or 0)
-  if claude_winid and vim.api.nvim_win_is_valid(claude_winid) then
-    vim.api.nvim_win_close(claude_winid, false)
-    claude_winid = nil
-  end
-  open_claude_term()
-  vim.api.nvim_feedkeys(" @" .. vim.fn.getreg("+") .. " ", "i", true)
-end, { desc = "Paste file under cursor into Claude terminal" })
+vim.keymap.set({ "n" }, "cc", function()
+  toggle_claude_term("container")
+end, { desc = "Toggle Claude terminal in devcontainer" })
+
+vim.keymap.set({ "n" }, "ch", function()
+  toggle_claude_term("host")
+end, { desc = "Toggle Claude terminal on host" })
 
 vim.api.nvim_create_autocmd("VimResized", {
   callback = function()
