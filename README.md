@@ -80,19 +80,24 @@ These don't seem to work through settings.json.
 
 # Git aliases
 
-`git st` and `git todo` are scripts in `scripts/`, installed to `~/.local/bin` by `nvimsync.sh`.
-`~/.local/bin` must be in `PATH`, add to `~/.zshrc`:
-
-```bash
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-Stash alias:
+`git st` and `git todo` are scripts in `scripts/`. Add aliases that run them to `~/.gitconfig`:
 
 ```.gitconfig
 [alias]
+  st = !~/.settings/scripts/git-st
+  todo = !~/.settings/scripts/git-todo
   stash = !git stash save --include-untracked
 ```
+
+Or set them from the command line:
+
+```bash
+git config --global alias.st '!~/.settings/scripts/git-st'
+git config --global alias.todo '!~/.settings/scripts/git-todo'
+```
+
+- `git st`: 20 most recently committed branches with short ages, then `git status`
+- `git todo`: commit everything as `TODO` without running hooks
 
 # Zsh aliases
 

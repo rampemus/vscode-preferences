@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Show 20 most recent branches with short relative ages, then git status.
+# Show 20 most recent branches with short relative ages and todo marks, then git status.
 
 git fetch >/dev/null 2>&1 &
 
 echo "Most recent branches"
 
 git branch --sort=committerdate \
-  --format='%(committerdate:relative)%09%(HEAD) %(refname:short)' |
+  --format='%(committerdate:relative)%09%(HEAD) %(refname:short)%09%(contents:subject)' |
   tail -n 20 |
   awk -F'\t' '
     function shorten(d) {
@@ -21,14 +21,19 @@ git branch --sort=committerdate \
     }
     {
       age[NR] = shorten($1)
+      if (length(age[NR]) > agew) agew = length(age[NR])
       name[NR] = $2
+      # Latest commit made by `git todo` alias
+      todo[NR] = $3 == "TODO" ? "  todo" : ""
       if (length($2) > width) width = length($2)
     }
     END {
       for (i = 1; i <= NR; i++) {
         b = sprintf("%-" width "s", name[i])
         if (b ~ /^\*/) b = "\033[32m" b "\033[0m"
-        printf "%s  \033[2m%s\033[0m\n", b, age[i]
+        # Pad age only when a todo mark follows it
+        a = todo[i] == "" ? age[i] : sprintf("%-" agew "s", age[i])
+        printf "%s  \033[2m%s\033[0m%s\n", b, a, todo[i]
       }
     }'
 
