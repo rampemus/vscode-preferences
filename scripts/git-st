@@ -24,7 +24,8 @@ git branch --sort=committerdate \
       if (length(age[NR]) > agew) agew = length(age[NR])
       name[NR] = $2
       # Latest commit made by `git todo` alias
-      todo[NR] = $3 == "TODO" ? "  todo" : ""
+      # Color #56b6c2 matches TodoBgTODO in nvim (onedark + todo-comments)
+      todo[NR] = $3 == "TODO" ? "  \033[38;2;86;182;194mtodo\033[0m" : ""
       if (length($2) > width) width = length($2)
     }
     END {
