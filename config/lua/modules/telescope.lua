@@ -29,8 +29,9 @@ local function filenameFirst(_, path)
   return string.format("%s\t\t%s", tail, parent)
 end
 
--- Last picked git_status row, keyed by cwd
+-- Last picked keyed by cwd
 local git_status_index = {}
+local git_commits_index = {}
 
 vim.api.nvim_create_autocmd("FileType", {
   pattern = "TelescopeResults",
@@ -87,6 +88,8 @@ require("telescope").setup({
         local actions = require("telescope.actions")
         actions.select_default:replace(function()
           local entry = require("telescope.actions.state").get_selected_entry()
+          -- Remember picked row per cwd, restored by :GitStatus
+          git_commits_index[vim.fn.getcwd()] = entry.index
           actions.close(prompt_bufnr)
           vim.cmd("DiffviewOpen " .. entry.value .. "^!")
         end)
@@ -181,7 +184,7 @@ local function gitStatus()
   local changed = vim.fn.systemlist("git diff --name-only")
   local staged = vim.fn.systemlist("git diff --cached --name-only")
   if #changed == 0 and #staged == 0 then
-    builtin.git_commits()
+    builtin.git_commits({ default_selection_index = git_commits_index[vim.fn.getcwd()] })
   else
     builtin.git_status({ default_selection_index = git_status_index[vim.fn.getcwd()] })
   end
