@@ -88,8 +88,15 @@ local function map_terminal_edit(buf, fallback)
           delta = 0
         end
         -- Stop at the prompt marker: extra Left in an empty claude-code prompt opens the session list
-        local prompt = line:match("^%s*❯%s?") or line:match("^%s*>%s?") or line:match("^%s*")
-        delta = math.max(delta, math.min(0, vim.fn.strchars(prompt) - chars(cur[2])))
+        -- claude-code pads the prompt with NBSP, which Lua %s misses
+        local plain = line:gsub("\194\160", " ")
+        local prompt = plain:match("^%s*❯%s?") or plain:match("^%s*>%s?") or plain:match("^%s*")
+        if not plain:sub(#prompt + 1):match("%S") then
+          -- Empty input: buffer line drops trailing spaces, so the shell cursor can sit past the prompt
+          delta = math.max(delta, 0)
+        else
+          delta = math.max(delta, math.min(0, vim.fn.strchars(prompt) - chars(cur[2])))
+        end
         if delta ~= 0 then
           local key = delta < 0 and "\27[D" or "\27[C"
           vim.api.nvim_chan_send(chan, key:rep(math.abs(delta)))
