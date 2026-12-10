@@ -256,7 +256,11 @@ end
 -- Open main claude of mode; returns its window, nil when container mode has no devcontainer
 local function open_claude_term(mode)
   if mode == "container" and not devcontainer_root() then
-    vim.notify("No .devcontainer/devcontainer.json above " .. vim.fn.getcwd(), vim.log.levels.ERROR)
+    local msg = "No .devcontainer/devcontainer.json above " .. vim.fn.fnamemodify(vim.fn.getcwd(), ":~")
+    -- Defer past the mapping's redraw, else cmdheight=0 hides the message
+    vim.schedule(function()
+      vim.notify(msg, vim.log.levels.ERROR)
+    end)
     return nil
   end
   local other_wins = 0
