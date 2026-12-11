@@ -172,6 +172,7 @@ endif
 
 autocmd BufNewFile,BufRead *.html.twig set filetype=html
 autocmd BufNewFile,BufRead *.blade.php set filetype=html
+autocmd BufNewFile,BufRead *.bru set filetype=javascript
 
 set encoding=UTF-8
 
