@@ -31,6 +31,16 @@ nmap("gf", function()
   end
 end, "Go to file under cursor at line")
 
+-- Run current line as an Ex command, e.g. a `:DiffviewOpen ...` line Claude printed
+nmap("g:", function()
+  -- Claude's terminal pads lines with NBSPs
+  local line = vim.api.nvim_get_current_line():gsub("\194\160", " ")
+  local cmd = vim.trim(line):gsub("^:", "")
+  if cmd ~= "" then
+    vim.cmd(cmd)
+  end
+end, "Run current line as Ex command")
+
 -- Open URL under cursor on double-click
 nmap("<2-LeftMouse>", ":silent! !open <cfile><CR>", "Open URL under cursor")
 
