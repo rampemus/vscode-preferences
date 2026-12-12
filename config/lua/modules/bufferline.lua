@@ -3,10 +3,15 @@ local gh = util.gh
 
 vim.pack.add({ gh("akinsho/bufferline.nvim") })
 
-local active = { fg = "#abb2bf", bg = "#16181c" }
-local inactive = { fg = "#5c6370", bg = "#16181c" }
-vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter" }, {
+local function status_colors()
+  if vim.o.background == "light" then
+    return { fg = "#383a42", bg = "#e4e4e4" }, { fg = "#a0a1a7", bg = "#e4e4e4" }
+  end
+  return { fg = "#abb2bf", bg = "#16181c" }, { fg = "#5c6370", bg = "#16181c" }
+end
+vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter", "ColorScheme" }, {
   callback = function()
+    local active, inactive = status_colors()
     if vim.bo.filetype == "fyler_finder" then
       vim.api.nvim_set_hl(0, "BufferStatusFyler", active)
     else

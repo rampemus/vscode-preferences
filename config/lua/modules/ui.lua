@@ -18,12 +18,14 @@ vim.keymap.set("n", "Y", "y$", { silent = true, remap = true, desc = "Yank to en
 
 -- [[ Colorscheme ]]
 vim.pack.add({ gh("navarasu/onedark.nvim") })
-require("onedark").setup({
-  highlights = {
+local function onedark_highlights(dark)
+  local c = dark and { guide = "#383a42", line = "#2e323c", indent = "#34373e", search = "#404255" }
+    or { guide = "#dcdcdc", line = "#eaeaea", indent = "#e0e0e0", search = "#d0d4e8" }
+  return {
     -- Guides
-    ["FylerIndentMarker"] = { fg = "#383a42" },
-    ["CursorLine"] = { bg = "#2e323c" },
-    ["IblIndent"] = { fg = "#34373e" },
+    ["FylerIndentMarker"] = { fg = c.guide },
+    ["CursorLine"] = { bg = c.line },
+    ["IblIndent"] = { fg = c.indent },
     -- Red comments
     ["@comment"] = { fg = "#a14646", fmt = "italic" },
     ["@comment.documentation"] = { fg = "#a14646", fmt = "italic" },
@@ -40,13 +42,29 @@ require("onedark").setup({
     ["yamlComment"] = { fg = "#a14646", fmt = "italic" },
     ["zshComment"] = { fg = "#a14646", fmt = "italic" },
     -- Highlight search hls
-    ["Search"] = { bg = "#404255", fg = "none" },
-    ["IncSearch"] = { bg = "#404255", fg = "none" },
-    ["CurSearch"] = { bg = "#404255", fg = "none" },
-    ["Substitute"] = { bg = "#404255", fg = "none" },
-  },
+    ["Search"] = { bg = c.search, fg = "none" },
+    ["IncSearch"] = { bg = c.search, fg = "none" },
+    ["CurSearch"] = { bg = c.search, fg = "none" },
+    ["Substitute"] = { bg = c.search, fg = "none" },
+  }
+end
+
+-- Follow system theme: nvim sets 'background' from the terminal (OSC 11)
+local function apply_theme()
+  local dark = vim.o.background ~= "light"
+  require("onedark").setup({
+    style = dark and "dark" or "light",
+    highlights = onedark_highlights(dark),
+  })
+  vim.cmd.colorscheme("onedark")
+end
+apply_theme()
+vim.api.nvim_create_autocmd("OptionSet", {
+  pattern = "background",
+  callback = function()
+    vim.schedule(apply_theme)
+  end,
 })
-vim.cmd.colorscheme("onedark")
 
 -- Highlight todo, notes, etc in comments
 vim.pack.add({ gh("folke/todo-comments.nvim") })
@@ -342,6 +360,6 @@ vim.pack.add({
 require("barbecue").setup({
   exclude_filetypes = { "fyler", "fyler_finder", "toggleterm", "" },
   theme = {
-    normal = { bg = "#282c34" },
+    normal = { bg = vim.o.background == "light" and "#fafafa" or "#282c34" },
   },
 })
