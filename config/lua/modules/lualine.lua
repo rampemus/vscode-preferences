@@ -75,7 +75,8 @@ local function record()
 end
 
 local function claude_running()
-  local label = vim.fn.executable("claude") == 1 and "CLAUDE" or "COPILOT"
+  local cli = vim.g.claude_cli or (vim.fn.executable("claude") == 1 and "claude" or "copilot")
+  local label = cli == "claude" and "CLAUDE" or "COPILOT"
   local yes = vim.g.claude_yes and " -y" or ""
   return vim.g.claude_running and label .. yes or ""
 end

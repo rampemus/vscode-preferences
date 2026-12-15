@@ -86,7 +86,10 @@ require("bufferline").setup({
       },
       {
         filetype = "claude-code",
-        text = vim.fn.executable("claude") == 1 and "Claude Code" or "Copilot CLI",
+        text = function()
+          local cli = vim.g.claude_cli or (vim.fn.executable("claude") == 1 and "claude" or "copilot")
+          return cli == "claude" and "Claude Code" or "Copilot CLI"
+        end,
         text_align = "center",
         highlight = "BufferStatusClaude",
       },

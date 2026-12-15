@@ -162,6 +162,35 @@ local function devcontainer_root()
   return dir and vim.fs.dirname(dir)
 end
 
+-- True when Claude's 5h or 7d usage is at 100% (same data as /usage); false if it can't be checked
+local function claude_out_of_usage()
+  local creds = vim.fn.system({ "security", "find-generic-password", "-s", "Claude Code-credentials", "-w" })
+  if vim.v.shell_error ~= 0 then
+    return false
+  end
+  local ok, decoded = pcall(vim.json.decode, creds)
+  local token = ok and decoded.claudeAiOauth and decoded.claudeAiOauth.accessToken
+  if not token then
+    return false
+  end
+  local out = vim.system({
+    "curl", "-s", "-m", "3", "https://api.anthropic.com/api/oauth/usage",
+    "-H", "Authorization: Bearer " .. token,
+    "-H", "anthropic-beta: oauth-2025-04-20",
+  }, { text = true }):wait()
+  local ok2, usage = pcall(vim.json.decode, out.stdout or "")
+  if not ok2 or type(usage) ~= "table" then
+    return false
+  end
+  for _, key in ipairs({ "five_hour", "seven_day" }) do
+    local u = type(usage[key]) == "table" and usage[key].utilization
+    if type(u) == "number" and u >= 100 then
+      return true
+    end
+  end
+  return false
+end
+
 local function claude_cmd(mode)
   local session = "--session-id=" .. new_uuid()
   if mode == "container" then
@@ -169,9 +198,16 @@ local function claude_cmd(mode)
       .. vim.fn.shellescape(devcontainer_root())
       .. " --docker-path podman"
     -- up is a no-op when the container already runs
+    vim.g.claude_cli = "claude"
     return cli:format("up") .. " && " .. cli:format("exec") .. " claude " .. session
   end
-  return (vim.fn.executable("claude") == 1 and "claude " or "copilot ") .. session
+  local use_claude = vim.fn.executable("claude") == 1
+  if use_claude and vim.fn.executable("copilot") == 1 and claude_out_of_usage() then
+    vim.notify("Claude usage exhausted, using copilot-cli", vim.log.levels.WARN)
+    use_claude = false
+  end
+  vim.g.claude_cli = use_claude and "claude" or "copilot"
+  return vim.g.claude_cli .. " " .. session
 end
 
 -- Start claude in current window; is_main for the toggled session, false for extra splits
