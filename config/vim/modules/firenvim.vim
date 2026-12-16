@@ -1,5 +1,7 @@
 set laststatus=0
 set spell
+" Filenames are reused per form, so skip swap prompts
+set noswapfile
 
 tnoremap <D-v> <C-w>"+
 nnoremap <D-v> "+p
@@ -41,10 +43,68 @@ set report=10
 autocmd BufEnter *.txt set filetype=markdown
 
 lua << EOF
+-- Firenvim writes files relative to cwd, so use an absolute dir
+local firenvim_dir = vim.fn.expand('~/Documents/firenvim')
+vim.fn.mkdir(firenvim_dir, 'p')
+
+-- Firenvim overwrites the file with the textarea on attach, so keep a copy only our writes update
+local saved_dir = firenvim_dir .. '/.saved'
+vim.fn.mkdir(saved_dir, 'p')
+local group = vim.api.nvim_create_augroup('firenvim_restore', { clear = true })
+
+-- React ids (e.g. :r6d: -> -id-r-6d) change per page load, so drop them from the saved key
+local function saved_path(file)
+	local name = vim.fn.fnamemodify(file, ':t'):gsub('%-id%-r%-%w+%-?', '')
+	return saved_dir .. '/' .. name
+end
+
+vim.api.nvim_create_autocmd('BufWritePost', {
+	group = group,
+	pattern = firenvim_dir .. '/*',
+	callback = function(args)
+		local lines = vim.api.nvim_buf_get_lines(args.buf, 0, -1, false)
+		local saved = saved_path(args.file)
+		-- Clearing the text drops the saved copy, so it is not restored later
+		if not table.concat(lines, '\n'):match('%S') then
+			vim.fn.delete(saved)
+			return
+		end
+		vim.fn.writefile(lines, saved)
+	end,
+})
+
+-- Older copies are likely already posted, so do not restore them
+local max_age = 24 * 60 * 60
+
+-- Restore a recent saved copy when the textarea starts empty
+vim.api.nvim_create_autocmd('BufReadPost', {
+	group = group,
+	pattern = firenvim_dir .. '/*',
+	callback = function(args)
+		local saved = saved_path(args.file)
+		local current = table.concat(vim.api.nvim_buf_get_lines(args.buf, 0, -1, false), '\n')
+		if vim.fn.filereadable(saved) == 0 or current:match('%S') then
+			return
+		end
+		if os.time() - vim.fn.getftime(saved) > max_age then
+			return
+		end
+		local lines = vim.fn.readfile(saved)
+		if not table.concat(lines, '\n'):match('%S') then
+			return
+		end
+		vim.schedule(function()
+			vim.api.nvim_buf_set_lines(args.buf, 0, -1, false, lines)
+			-- Writing pushes the restored text back to the textarea
+			vim.api.nvim_buf_call(args.buf, function() vim.cmd('silent write') end)
+		end)
+	end,
+})
+
 vim.g.firenvim_config = {
 	localSettings = {
 		['.*'] = {
-			filename = '{hostname%16}_{pathname%16}_{timestamp%16}.{extension}'
+			filename = firenvim_dir .. '/{hostname%32}_{pathname%64}_{selector%120}.{extension}'
 		},
 	},
 	globalSettings = {
