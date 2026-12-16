@@ -29,6 +29,17 @@ local function filenameFirst(_, path)
   return string.format("%s\t\t%s", tail, parent)
 end
 
+local commit_displayer = require("telescope.pickers.entry_display").create({
+  separator = " ",
+  items = {
+    -- Message fills what the sha and stat columns leave, so counts line up
+    { width = 8 },
+    { width = function(_, cols) return cols - 23 end },
+    { width = 6, right_justify = true },
+    { remaining = true },
+  },
+})
+
 -- Last picked keyed by cwd
 local git_status_index = {}
 local git_commits_index = {}
@@ -84,6 +95,40 @@ require("telescope").setup({
       end,
     },
     git_commits = {
+      -- One line per commit: "<added>\t<deleted>\t<sha> <subject>", stats joined in by awk
+      git_command = {
+        "sh",
+        "-c",
+        [[git log --format='%h %s' --shortstat -- . | awk '
+          NF == 0 { next }
+          /^ [0-9]+ files? changed/ {
+            a = 0; d = 0
+            if (match($0, /[0-9]+ insertion/)) a = substr($0, RSTART, RLENGTH) + 0
+            if (match($0, /[0-9]+ deletion/)) d = substr($0, RSTART, RLENGTH) + 0
+            print a "\t" d "\t" h; h = ""; next
+          }
+          { if (h != "") print "0\t0\t" h; h = $0 }
+          END { if (h != "") print "0\t0\t" h }']],
+      },
+      entry_maker = function(line)
+        local added, deleted, sha, msg = line:match("^(%d+)\t(%d+)\t(%S+) ?(.*)$")
+        if not sha then
+          return nil
+        end
+        return require("telescope.make_entry").set_default_entry_mt({
+          value = sha,
+          ordinal = sha .. " " .. msg,
+          msg = msg,
+          display = function()
+            return commit_displayer({
+              { sha, "TelescopeResultsIdentifier" },
+              msg,
+              { "+" .. added, "Added" },
+              { "-" .. deleted, "Removed" },
+            })
+          end,
+        }, {})
+      end,
       attach_mappings = function(prompt_bufnr)
         local actions = require("telescope.actions")
         actions.select_default:replace(function()
