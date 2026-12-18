@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Show 20 most recent branches with short relative ages and todo marks, then git status.
+# Show 20 most recent branches with short relative ages and todo/ready/blocked marks, then git status.
 
 git fetch >/dev/null 2>&1 &
 
@@ -26,13 +26,19 @@ git branch --sort=committerdate \
       # Latest commit made by `git todo` alias
       # Color #56b6c2 matches TodoBgTODO in nvim (onedark + todo-comments)
       todo[NR] = $3 == "TODO" ? "  \033[38;2;86;182;194mtodo\033[0m" : ""
+      # Latest commit made by flow cleanup.sh: plan.md removed, ready for merge
+      # Color #98c379 is onedark green
+      if ($3 == "Cleanup") todo[NR] = "  \033[38;2;152;195;121mready\033[0m"
+      # Latest commit made by flow waterfall.sh: a stopped step, left for a human
+      # Color #e06c75 is onedark red
+      if ($3 == "Blocked") todo[NR] = "  \033[38;2;224;108;117mblocked\033[0m"
       if (length($2) > width) width = length($2)
     }
     END {
       for (i = 1; i <= NR; i++) {
         b = sprintf("%-" width "s", name[i])
         if (b ~ /^\*/) b = "\033[32m" b "\033[0m"
-        # Pad age only when a todo mark follows it
+        # Pad age only when a mark follows it
         a = todo[i] == "" ? age[i] : sprintf("%-" agew "s", age[i])
         printf "%s  \033[2m%s\033[0m%s\n", b, a, todo[i]
       }
