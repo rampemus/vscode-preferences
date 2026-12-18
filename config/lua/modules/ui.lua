@@ -282,6 +282,7 @@ local test_globs = {
   "**/*.test.*",
   "**/*.snap",
   "**/test-setup.*",
+  "**/testUtils.*",
   "**/*.fixtures.*",
   "**/*.fixture.*",
   "**/fixtures/**",
