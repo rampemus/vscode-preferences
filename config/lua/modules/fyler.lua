@@ -114,6 +114,25 @@ require("fyler").setup({
   },
 })
 
+-- Fyler fills its buffer asynchronously, so ibl misses the initial lines
+-- until the window is focused. Refresh ibl whenever the buffer content changes.
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "fyler_finder",
+  callback = function(args)
+    local buf = args.buf
+    vim.api.nvim_buf_attach(buf, false, {
+      on_lines = function()
+        vim.schedule(function()
+          if vim.api.nvim_buf_is_valid(buf) then
+            require("ibl").debounced_refresh(buf)
+          end
+        end)
+      end,
+      on_detach = function() end,
+    })
+  end,
+})
+
 vim.api.nvim_create_autocmd("VimResized", {
   callback = function()
     center_windows_with_buffer("fyler_finder")
