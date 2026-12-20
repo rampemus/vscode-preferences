@@ -13,6 +13,7 @@ end
 local modules = {
   "config/lua/modules/options.lua",
   "config/lua/modules/keymaps.lua",
+  "config/lua/modules/folding.lua",
   "config/lua/modules/pack.lua",
   "config/lua/modules/ui.lua",
   "config/lua/modules/telescope.lua",
