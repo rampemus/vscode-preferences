@@ -1,14 +1,25 @@
 -- Folds everything except describe/it/test lines (jest, vitest) so only the spec descriptions stay visible
 local SUITES = { describe = true, suite = true }
 local TESTS = { it = true, test = true, bench = true }
+-- Properties that keep the base kind: it.only, describe.skip, test.describe.serial
+local MODIFIERS = {
+  only = true, skip = true, each = true, todo = true, concurrent = true, fixme = true,
+  fail = true, failing = true, slow = true, serial = true, parallel = true,
+}
 
--- Resolves it / it.only / test.each(...) / describe.skip etc. to the base identifier
+-- Resolves it.only / test.each(...) / test.describe.skip etc. to describe or test.
+-- Other members (test.beforeEach, test.describe.configure) resolve to nil
 local function callee_name(node)
   local t = node:type()
   if t == "identifier" then
     return vim.treesitter.get_node_text(node, 0)
   elseif t == "member_expression" then
-    return callee_name(node:field("object")[1])
+    local prop = vim.treesitter.get_node_text(node:field("property")[1], 0)
+    if SUITES[prop] then
+      return prop
+    elseif MODIFIERS[prop] then
+      return callee_name(node:field("object")[1])
+    end
   elseif t == "call_expression" then
     return callee_name(node:field("function")[1])
   end
@@ -96,6 +107,7 @@ local function fold_tests()
   vim.wo.foldmethod = "manual"
   vim.wo.foldtext = "v:lua.TestFoldText()"
   vim.wo.foldminlines = 0 -- allow closing one-line test bodies
+  vim.opt_local.fillchars:append({ fold = " " }) -- no trailing dots after the fold text
   vim.cmd("normal! zE")
   fold_container(parser:parse()[1]:root())
   vim.cmd("normal! zM")
