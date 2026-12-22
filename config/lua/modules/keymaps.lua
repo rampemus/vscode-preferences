@@ -4,8 +4,12 @@ local nmap = util.nmap
 -- [[ Basic Keymaps ]]
 --  See `:help vim.keymap.set()`
 
--- Clear highlights on search when pressing <Esc> in normal mode
-vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>")
+-- Clear search highlights and multicursors (like default CTRL-L) on <Esc>
+local mcursor_ns = vim.api.nvim_create_namespace("nvim.multicursor")
+nmap("<Esc>", function()
+  vim.cmd.nohlsearch()
+  vim.api.nvim_buf_clear_namespace(0, mcursor_ns, 0, -1)
+end, "Clear search highlights and multicursors")
 
 -- Drop default LSP gr* maps so gr fires without waiting for 'timeoutlen'
 for _, mode in ipairs({ "n", "x" }) do
