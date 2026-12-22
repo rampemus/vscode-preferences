@@ -1,17 +1,5 @@
-" Update buffer when file changes on disk
-function! CheckUpdate(timer)
-	if getcmdwintype() == ''
-		silent! checktime
-	endif
-	call timer_start(1000, 'CheckUpdate')
-endfunction
-if !exists('g:CheckUpdateStarted')
-	let g:CheckUpdateStarted=1
-	call timer_start(1000, 'CheckUpdate')
-endif
-
 " Reset LSP after edit command
-command! EditAndLspRestart :e! | call timer_start(1500, {-> execute('LspRestart')})
+command! EditAndLspRestart :e! | call timer_start(1500, {-> execute('lsp restart')})
 
 " Telescope commands
 command! -nargs=0 OldFilesProject :lua require('telescope.builtin').oldfiles({ cwd_only = true })

@@ -7,6 +7,15 @@ local nmap = util.nmap
 -- Clear highlights on search when pressing <Esc> in normal mode
 vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>")
 
+-- Drop default LSP gr* maps so gr fires without waiting for 'timeoutlen'
+for _, mode in ipairs({ "n", "x" }) do
+  for _, map in ipairs(vim.api.nvim_get_keymap(mode)) do
+    if map.lhs:match("^gr.") then
+      vim.keymap.del(mode, map.lhs)
+    end
+  end
+end
+
 -- Disable <Space> default behavior in normal/visual
 vim.keymap.set({ "n", "v" }, "<Space>", "<Nop>", { silent = true })
 

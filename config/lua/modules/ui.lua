@@ -348,7 +348,6 @@ require("which-key").setup({
     { "<leader>t", group = "[T]oggle" },
     -- Enable gitsigns recommended keymaps first
     { "<leader>h", group = "Git [H]unk", mode = { "n", "v" } },
-    { "gr", group = "LSP Actions", mode = { "n" } },
   },
 })
 
