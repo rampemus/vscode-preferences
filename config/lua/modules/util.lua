@@ -267,11 +267,27 @@ local function center_windows_with_buffer(filetype)
   end
 end
 
+-- `nvim <dir>` shows only fyler and a picker first, so load after they open.
+-- Otherwise load right away, a file or an empty buffer may need the plugin.
+local function defer_for_directory(fn)
+  if vim.fn.argc() ~= 1 or vim.fn.isdirectory(vim.fn.argv(0)) == 0 then
+    fn()
+    return
+  end
+  vim.api.nvim_create_autocmd("UIEnter", {
+    once = true,
+    callback = function()
+      vim.defer_fn(fn, 50)
+    end,
+  })
+end
+
 M.nmap = nmap
 M.tmap = tmap
 M.vmap = vmap
 M.center = center
 M.gh = gh
+M.defer_for_directory = defer_for_directory
 M.map_terminal_edit = map_terminal_edit
 M.map_write = map_write
 M.SPINNER_FRAMES = SPINNER_FRAMES
