@@ -7,8 +7,8 @@ vnoremap <D-v> "+p
 inoremap <D-v> <C-R><C-O>+
 cnoremap <D-v> <C-R><C-O>+
 inoremap <D-z> <Esc>ua
-inoremap <silent> <D-s> <Esc>:w<CR>a
-nnoremap <silent> <D-s> :w<CR>
+inoremap <silent> <D-s> <Esc>:silent w<CR>a
+nnoremap <silent> <D-s> :silent w<CR>
 
 " Cmd + Backspace/arrow
 inoremap <D-BS> <C-R>=CmdBackspace()<CR>
@@ -32,6 +32,11 @@ inoremap <M-Up> <C-Up>
 inoremap <M-Down> <C-Down>
 
 autocmd TextChanged * ++nested silent write
+
+" Silence typed :w and :write, the long temp file path in the message fills
+" small text areas. Errors are still shown.
+cnoreabbrev <expr> w getcmdtype() ==# ':' && getcmdline() ==# 'w' ? 'silent w' : 'w'
+cnoreabbrev <expr> write getcmdtype() ==# ':' && getcmdline() ==# 'write' ? 'silent write' : 'write'
 
 " Instead of nvim tree, escape editor
 nmap - :wqa!<CR>
