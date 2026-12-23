@@ -3,6 +3,9 @@ local center = util.center
 local gh = util.gh
 local center_windows_with_buffer = util.center_windows_with_buffer
 
+-- Fyler opens directories, so skip the built-in listing that flashes before it
+vim.g.loaded_nvim_dir_plugin = true
+
 vim.pack.add({
   gh("A7Lavinraj/fyler.nvim"),
   gh("nvim-tree/nvim-web-devicons"),
