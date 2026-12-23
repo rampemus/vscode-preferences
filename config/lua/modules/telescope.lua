@@ -44,6 +44,39 @@ local commit_displayer = require("telescope.pickers.entry_display").create({
 local git_status_index = {}
 local git_commits_index = {}
 
+-- Telescope selects a row (and starts its preview) only after the finder exits,
+-- then resets it. Select while rows stream in, and keep that row on completion.
+local function select_while_loading(prompt_bufnr)
+  local picker = require("telescope.actions.state").get_current_picker(prompt_bufnr)
+  local target = picker.default_selection_index or 1
+  local strategy = picker.selection_strategy
+  local loading = true
+  picker.selection_strategy = "row"
+
+  picker:register_completion_callback(function()
+    if not loading then
+      return
+    end
+    loading = false
+    picker.selection_strategy = strategy
+    -- Completion scrolls the list to the top, scroll back to the selection
+    if picker._selection_row then
+      pcall(vim.api.nvim_win_set_cursor, picker.results_win, { picker._selection_row + 1, 0 })
+    end
+  end)
+
+  local function try_select()
+    if not loading or picker._selection_row or not vim.api.nvim_buf_is_valid(prompt_bufnr) then
+      return
+    end
+    if picker.manager and picker.manager:num_results() >= target then
+      picker:set_selection(picker:get_row(target))
+    end
+    vim.defer_fn(try_select, 10)
+  end
+  vim.schedule(try_select)
+end
+
 vim.api.nvim_create_autocmd("FileType", {
   pattern = "TelescopeResults",
   callback = function(ctx)
@@ -96,6 +129,7 @@ require("telescope").setup({
     },
     git_commits = {
       -- One line per commit: "<added>\t<deleted>\t<sha> <subject>", stats joined in by awk
+      -- fflush() streams rows to the picker instead of waiting for a full awk buffer
       git_command = {
         "sh",
         "-c",
@@ -105,7 +139,7 @@ require("telescope").setup({
             a = 0; d = 0
             if (match($0, /[0-9]+ insertion/)) a = substr($0, RSTART, RLENGTH) + 0
             if (match($0, /[0-9]+ deletion/)) d = substr($0, RSTART, RLENGTH) + 0
-            print a "\t" d "\t" h; h = ""; next
+            print a "\t" d "\t" h; fflush(); h = ""; next
           }
           { if (h != "") print "0\t0\t" h; h = $0 }
           END { if (h != "") print "0\t0\t" h }']],
@@ -130,6 +164,7 @@ require("telescope").setup({
         }, {})
       end,
       attach_mappings = function(prompt_bufnr)
+        select_while_loading(prompt_bufnr)
         local actions = require("telescope.actions")
         actions.select_default:replace(function()
           local entry = require("telescope.actions.state").get_selected_entry()
