@@ -72,7 +72,9 @@ nmap("<leader>q", vim.diagnostic.setloclist, "Open diagnostics list")
 
 local function next_change(fallback, prev)
   return function()
-    if require("diffview.lib").get_current_view() ~= nil then
+    -- diffview loads on first use, no view exists before that
+    local lib = package.loaded["diffview.lib"]
+    if lib and lib.get_current_view() ~= nil then
       if prev then
         require("diffview.actions").select_prev_entry()
       else

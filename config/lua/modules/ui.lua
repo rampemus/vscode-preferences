@@ -155,133 +155,141 @@ require("gitsigns").setup({
 })
 
 -- diffview.nvim: split diff view for all changed files
-vim.pack.add({ gh("sindrets/diffview.nvim") })
-local actions = require("diffview.actions")
--- Append total line stats to file panel section titles, e.g. "Changes (3) +12 -4"
-local render_panel = require("diffview.scene.views.diff.render")
----@diagnostic disable-next-line: duplicate-set-field
-package.loaded["diffview.scene.views.diff.render"] = function(panel)
-  render_panel(panel)
-  for _, kind in ipairs({ "conflicting", "working", "staged" }) do
-    local comp = panel.components[kind].title.comp
-    local line = comp.lines[1]
-    local additions, deletions, has_stats = 0, 0, false
-    for _, file in ipairs(panel.files[kind]) do
-      if file.stats and file.stats.additions then
-        has_stats = true
-        additions = additions + file.stats.additions
-        deletions = deletions + file.stats.deletions
-      end
-    end
-    if line and has_stats then
-      local ins, del = " +" .. additions, " -" .. deletions
-      comp:add_hl("DiffviewFilePanelInsertions", 0, #line, #line + #ins)
-      comp:add_hl("DiffviewFilePanelDeletions", 0, #line + #ins, #line + #ins + #del)
-      comp.lines[1] = line .. ins .. del
-    end
-  end
-end
-
--- barbecue clears winbar on the diffview:// side; keep a blank one so both
--- diff windows stay aligned
-vim.api.nvim_create_autocmd(
-  { "BufWinEnter", "WinEnter", "CursorMoved", "CursorHold", "WinScrolled", "OptionSet" },
-  {
-    callback = function()
-      for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-        if vim.wo[win].diff and vim.wo[win].winbar == "" then
-          vim.wo[win].winbar = " "
+-- Loaded on the first :Diffview* command
+local function load_diffview()
+  vim.pack.add({ gh("sindrets/diffview.nvim") })
+  local actions = require("diffview.actions")
+  -- Append total line stats to file panel section titles, e.g. "Changes (3) +12 -4"
+  local render_panel = require("diffview.scene.views.diff.render")
+  ---@diagnostic disable-next-line: duplicate-set-field
+  package.loaded["diffview.scene.views.diff.render"] = function(panel)
+    render_panel(panel)
+    for _, kind in ipairs({ "conflicting", "working", "staged" }) do
+      local comp = panel.components[kind].title.comp
+      local line = comp.lines[1]
+      local additions, deletions, has_stats = 0, 0, false
+      for _, file in ipairs(panel.files[kind]) do
+        if file.stats and file.stats.additions then
+          has_stats = true
+          additions = additions + file.stats.additions
+          deletions = deletions + file.stats.deletions
         end
       end
-    end,
-  }
-)
-require("diffview").setup({
-  hooks = {
-    diff_buf_win_enter = function(_, winid)
-      vim.wo[winid].winbar = " "
-    end,
-    view_enter = function()
-      require("bufferline.config").options.auto_toggle_bufferline = false
-      vim.o.showtabline = 0
-    end,
-    view_leave = function()
-      require("bufferline.config").options.auto_toggle_bufferline = true
-      vim.o.showtabline = 2
-    end,
-  },
-  keymaps = {
-    view = {
-      {
-        "n",
-        "-",
-        actions.focus_files,
-        { desc = "Bring focus to the file panel" },
+      if line and has_stats then
+        local ins, del = " +" .. additions, " -" .. deletions
+        comp:add_hl("DiffviewFilePanelInsertions", 0, #line, #line + #ins)
+        comp:add_hl("DiffviewFilePanelDeletions", 0, #line + #ins, #line + #ins + #del)
+        comp.lines[1] = line .. ins .. del
+      end
+    end
+  end
+
+  -- barbecue clears winbar on the diffview:// side; keep a blank one so both
+  -- diff windows stay aligned
+  vim.api.nvim_create_autocmd(
+    { "BufWinEnter", "WinEnter", "CursorMoved", "CursorHold", "WinScrolled", "OptionSet" },
+    {
+      callback = function()
+        for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+          if vim.wo[win].diff and vim.wo[win].winbar == "" then
+            vim.wo[win].winbar = " "
+          end
+        end
+      end,
+    }
+  )
+  require("diffview").setup({
+    hooks = {
+      diff_buf_win_enter = function(_, winid)
+        vim.wo[winid].winbar = " "
+      end,
+      view_enter = function()
+        require("bufferline.config").options.auto_toggle_bufferline = false
+        vim.o.showtabline = 0
+      end,
+      view_leave = function()
+        require("bufferline.config").options.auto_toggle_bufferline = true
+        vim.o.showtabline = 2
+      end,
+    },
+    keymaps = {
+      view = {
+        {
+          "n",
+          "-",
+          actions.focus_files,
+          { desc = "Bring focus to the file panel" },
+        },
+        -- override tab to move indent to right as >>
+        {
+          "n",
+          "<tab>",
+          function()
+            vim.cmd("normal! >>")
+          end,
+          { desc = "Indent right" },
+        },
+        {
+          "n",
+          "<s-tab>",
+          function()
+            vim.cmd("normal! <<")
+          end,
+          { desc = "Indent left" },
+        },
       },
-      -- override tab to move indent to right as >>
-      {
-        "n",
-        "<tab>",
-        function()
-          vim.cmd("normal! >>")
-        end,
-        { desc = "Indent right" },
-      },
-      {
-        "n",
-        "<s-tab>",
-        function()
-          vim.cmd("normal! <<")
-        end,
-        { desc = "Indent left" },
+      file_panel = {
+        {
+          "n",
+          "<tab>",
+          actions.toggle_stage_entry,
+          { desc = "Stage / unstage the selected entry" },
+        },
+        {
+          "n",
+          "<cr>",
+          function()
+            actions.select_entry()
+            vim.api.nvim_set_current_win(vim.fn.win_getid(vim.fn.winnr("$")))
+            if vim.fn.line(".") == 1 then
+              require("gitsigns").nav_hunk("first")
+            end
+          end,
+          { desc = "Open the diff for the selected entry" },
+        },
+        {
+          "n",
+          "<D-c>",
+          function()
+            local view = require("diffview.lib").get_current_view() --[[@as DiffView?]]
+            local item = view and view:infer_cur_file(true)
+            if not item then
+              return
+            end
+            vim.fn.setreg("+", item.path)
+            vim.g.clipboard_status = item.path
+          end,
+          { desc = "Copy relative path of the selected entry" },
+        },
+        -- Disable h and l actions
+        {
+          "n",
+          "h",
+          false,
+        },
+        {
+          "n",
+          "l",
+          false,
+        },
       },
     },
-    file_panel = {
-      {
-        "n",
-        "<tab>",
-        actions.toggle_stage_entry,
-        { desc = "Stage / unstage the selected entry" },
-      },
-      {
-        "n",
-        "<cr>",
-        function()
-          actions.select_entry()
-          vim.api.nvim_set_current_win(vim.fn.win_getid(vim.fn.winnr("$")))
-          if vim.fn.line(".") == 1 then
-            require("gitsigns").nav_hunk("first")
-          end
-        end,
-        { desc = "Open the diff for the selected entry" },
-      },
-      {
-        "n",
-        "<D-c>",
-        function()
-          local view = require("diffview.lib").get_current_view() --[[@as DiffView?]]
-          local item = view and view:infer_cur_file(true)
-          if not item then
-            return
-          end
-          vim.fn.setreg("+", item.path)
-          vim.g.clipboard_status = item.path
-        end,
-        { desc = "Copy relative path of the selected entry" },
-      },
-      -- Disable h and l actions
-      {
-        "n",
-        "h",
-        false,
-      },
-      {
-        "n",
-        "l",
-        false,
-      },
-    },
-  },
+  })
+end
+vim.api.nvim_create_autocmd("CmdUndefined", {
+  pattern = "Diffview*",
+  once = true,
+  callback = load_diffview,
 })
 nmap("<leader>gad", function()
   vim.cmd("DiffviewOpen " .. head_ref())
