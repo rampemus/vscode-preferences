@@ -207,7 +207,8 @@ local function claude_cmd(mode)
     use_claude = false
   end
   vim.g.claude_cli = use_claude and "claude" or "copilot"
-  return vim.g.claude_cli .. " " .. session
+  local flags = vim.g.claude_cli == "copilot" and " --allow-all" or ""
+  return vim.g.claude_cli .. flags .. " " .. session
 end
 
 -- Start claude in current window; is_main for the toggled session, false for extra splits
