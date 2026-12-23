@@ -12,6 +12,19 @@ vim.pack.add({ gh("dahu/vim-fanfingtastic") })
 vim.g.yankstack_map_keys = 0
 vim.pack.add({ gh("maxbrunsfeld/vim-yankstack") })
 vim.fn["yankstack#setup"]()
+-- which-key cannot trigger on a mapped key, so replace yankstack's `c` mapping
+-- with an autocmd that saves the yank when the change operator starts
+local yankstack_sid = vim.fn.maparg("c", "n", false, true).sid
+vim.keymap.del("n", "c")
+vim.api.nvim_create_autocmd("ModeChanged", {
+  group = vim.api.nvim_create_augroup("yankstack-change", { clear = true }),
+  pattern = "n:no*",
+  callback = function()
+    if vim.v.operator == "c" then
+      vim.fn["<SNR>" .. yankstack_sid .. "_yank_with_key"]("c")
+    end
+  end,
+})
 nmap("<C-p>", "<Plug>yankstack_substitute_older_paste", "Substitute older paste")
 nmap("<C-n>", "<Plug>yankstack_substitute_newer_paste", "Substitute newer paste")
 vim.keymap.set("n", "Y", "y$", { silent = true, remap = true, desc = "Yank to end of line" })
@@ -342,6 +355,11 @@ require("which-key").setup({
   -- Delay between pressing a key and opening which-key (milliseconds)
   delay = 400,
   icons = { mappings = vim.g.have_nerd_font },
+  triggers = {
+    { "<auto>", mode = "nxso" },
+    -- Auto triggers skip single letters other than g and z
+    { "c", mode = "n" },
+  },
   -- Document existing key chains
   spec = {
     { "<leader>s", group = "[S]earch", mode = { "n", "v" } },
@@ -350,6 +368,20 @@ require("which-key").setup({
     { "<leader>h", group = "Git [H]unk", mode = { "n", "v" } },
   },
 })
+
+-- The `c` trigger opens before operator-pending mode, so list its motions and
+-- text objects too
+local presets = require("which-key.plugins.presets")
+local change_spec = {}
+for _, preset in ipairs({ presets.motions, presets.text_objects }) do
+  for _, item in ipairs(preset) do
+    -- `ch` toggles the Claude terminal
+    if item[1] ~= "h" then
+      table.insert(change_spec, { "c" .. item[1], desc = item.desc, group = item.group })
+    end
+  end
+end
+require("which-key").add(change_spec)
 
 -- barbecue.nvim: winbar breadcrumbs (disabled in firenvim)
 vim.pack.add({
