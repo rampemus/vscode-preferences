@@ -324,78 +324,6 @@ nmap("<leader>gat", function()
   vim.cmd("DiffviewOpen " .. trunk_base() .. " -- " .. test_pathspecs("glob"))
 end, "git diff test changes against default base branch")
 
--- blame.nvim: git blame overlay (disabled in firenvim)
-vim.pack.add({ gh("FabijanZulj/blame.nvim") })
----@diagnostic disable-next-line: missing-fields
-require("blame").setup({
-  date_format = "%d.%m.%Y %H:%M",
-  ---@diagnostic disable-next-line: missing-fields
-  mappings = {
-    commit_info = "ghh",
-    show_commit = "o",
-    close = {},
-    stack_push = {},
-    stack_pop = {},
-    basic = true,
-    extra = true,
-  },
-})
-vim.api.nvim_create_autocmd("User", {
-  pattern = "BlameViewOpened",
-  callback = function(event)
-    if event.data == "window" then
-      require("barbecue.ui").toggle(false)
-    end
-  end,
-})
-vim.api.nvim_create_autocmd("User", {
-  pattern = "BlameViewClosed",
-  callback = function(event)
-    if event.data == "window" then
-      require("barbecue.ui").toggle(true)
-    end
-  end,
-})
-
--- Useful plugin to show you pending keybinds.
-vim.pack.add({ gh("folke/which-key.nvim") })
-require("which-key").setup({
-  -- Delay between pressing a key and opening which-key (milliseconds)
-  delay = 400,
-  icons = { mappings = vim.g.have_nerd_font },
-  triggers = {
-    { "<auto>", mode = "nxso" },
-    -- Auto triggers skip single letters other than g and z
-    { "c", mode = "n" },
-  },
-  -- Document existing key chains
-  spec = {
-    { "<leader>s", group = "[S]earch", mode = { "n", "v" } },
-    { "<leader>t", group = "[T]oggle" },
-    -- Enable gitsigns recommended keymaps first
-    { "<leader>h", group = "Git [H]unk", mode = { "n", "v" } },
-  },
-})
-
--- The `c` trigger opens before operator-pending mode, so list its motions and
--- text objects too
-local presets = require("which-key.plugins.presets")
-local change_spec = {}
-for _, preset in ipairs({ presets.motions, presets.text_objects }) do
-  for _, item in ipairs(preset) do
-    -- `ch` toggles the Claude terminal
-    if item[1] ~= "h" then
-      table.insert(change_spec, { "c" .. item[1], desc = item.desc, group = item.group })
-    end
-  end
-end
-require("which-key").add(change_spec)
-
--- barbecue.nvim: winbar breadcrumbs (disabled in firenvim)
-vim.pack.add({
-  gh("utilyre/barbecue.nvim"),
-  gh("SmiteshP/nvim-navic"),
-})
 local winbar_exclude = { "fyler", "fyler_finder", "toggleterm", "directory", "" }
 -- barbecue fills the winbar only after the first draw, which moves text down a
 -- line. Reserve the line with a blank winbar. Register before barbecue's own
@@ -415,9 +343,85 @@ vim.api.nvim_create_autocmd("BufWinEnter", {
     end
   end,
 })
-require("barbecue").setup({
-  exclude_filetypes = winbar_exclude,
-  theme = {
-    normal = { bg = vim.o.background == "light" and "#fafafa" or "#282c34" },
-  },
-})
+
+-- Not needed for the first draw
+util.defer_for_directory(function()
+  -- blame.nvim: git blame overlay (disabled in firenvim)
+  vim.pack.add({ gh("FabijanZulj/blame.nvim") })
+  ---@diagnostic disable-next-line: missing-fields
+  require("blame").setup({
+    date_format = "%d.%m.%Y %H:%M",
+    ---@diagnostic disable-next-line: missing-fields
+    mappings = {
+      commit_info = "ghh",
+      show_commit = "o",
+      close = {},
+      stack_push = {},
+      stack_pop = {},
+      basic = true,
+      extra = true,
+    },
+  })
+  vim.api.nvim_create_autocmd("User", {
+    pattern = "BlameViewOpened",
+    callback = function(event)
+      if event.data == "window" then
+        require("barbecue.ui").toggle(false)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("User", {
+    pattern = "BlameViewClosed",
+    callback = function(event)
+      if event.data == "window" then
+        require("barbecue.ui").toggle(true)
+      end
+    end,
+  })
+
+  -- Useful plugin to show you pending keybinds.
+  vim.pack.add({ gh("folke/which-key.nvim") })
+  require("which-key").setup({
+    -- Delay between pressing a key and opening which-key (milliseconds)
+    delay = 400,
+    icons = { mappings = vim.g.have_nerd_font },
+    triggers = {
+      { "<auto>", mode = "nxso" },
+      -- Auto triggers skip single letters other than g and z
+      { "c", mode = "n" },
+    },
+    -- Document existing key chains
+    spec = {
+      { "<leader>s", group = "[S]earch", mode = { "n", "v" } },
+      { "<leader>t", group = "[T]oggle" },
+      -- Enable gitsigns recommended keymaps first
+      { "<leader>h", group = "Git [H]unk", mode = { "n", "v" } },
+    },
+  })
+
+  -- The `c` trigger opens before operator-pending mode, so list its motions and
+  -- text objects too
+  local presets = require("which-key.plugins.presets")
+  local change_spec = {}
+  for _, preset in ipairs({ presets.motions, presets.text_objects }) do
+    for _, item in ipairs(preset) do
+      -- `ch` toggles the Claude terminal
+      if item[1] ~= "h" then
+        table.insert(change_spec, { "c" .. item[1], desc = item.desc, group = item.group })
+      end
+    end
+  end
+  require("which-key").add(change_spec)
+
+  -- barbecue.nvim: winbar breadcrumbs (disabled in firenvim)
+  vim.pack.add({
+    gh("utilyre/barbecue.nvim"),
+    gh("SmiteshP/nvim-navic"),
+  })
+  require("barbecue").setup({
+    exclude_filetypes = winbar_exclude,
+    theme = {
+      normal = { bg = vim.o.background == "light" and "#fafafa" or "#282c34" },
+    },
+  })
+end)
