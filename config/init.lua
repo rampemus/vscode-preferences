@@ -17,9 +17,10 @@ local modules = {
   "config/lua/modules/pack.lua",
   "config/lua/modules/ui.lua",
   "config/lua/modules/telescope.lua",
-  "config/lua/modules/lsp.lua",
   "config/lua/modules/formatting.lua",
   "config/lua/modules/completion.lua",
+  -- After completion, which registers its LSP capabilities
+  "config/lua/modules/lsp.lua",
   "config/lua/modules/treesitter.lua",
   "config/lua/modules/fyler.lua",
   "config/lua/modules/toggleterm.lua",

@@ -163,27 +163,34 @@ local servers = {
   },
 }
 
-vim.pack.add({
-  gh("neovim/nvim-lspconfig"),
-  gh("mason-org/mason.nvim"),
-  gh("mason-org/mason-lspconfig.nvim"),
-  gh("WhoIsSethDaniel/mason-tool-installer.nvim"),
-})
+-- vim.lsp.enable also attaches to buffers opened before a late load
+util.defer_for_directory(function()
+  vim.pack.add({
+    gh("neovim/nvim-lspconfig"),
+    gh("mason-org/mason.nvim"),
+    gh("mason-org/mason-lspconfig.nvim"),
+    gh("WhoIsSethDaniel/mason-tool-installer.nvim"),
+  })
 
--- Automatically install LSPs and related tools to stdpath for Neovim
-require("mason").setup({})
+  -- Automatically install LSPs and related tools to stdpath for Neovim
+  require("mason").setup({})
 
--- Ensure the servers and tools above are installed
-local ensure_installed = vim.tbl_keys(servers or {})
-vim.list_extend(ensure_installed, {
-  "stylua", -- Used to format Lua code
-})
+  -- Ensure the servers and tools above are installed
+  local ensure_installed = vim.tbl_keys(servers or {})
+  vim.list_extend(ensure_installed, {
+    "stylua", -- Used to format Lua code
+  })
 
-require("mason-tool-installer").setup({
-  ensure_installed = ensure_installed,
-})
+  require("mason-tool-installer").setup({
+    ensure_installed = ensure_installed,
+  })
+  -- The plugin starts its check on VimEnter, which has passed when loaded late
+  if vim.v.vim_did_enter == 1 then
+    require("mason-tool-installer").run_on_start()
+  end
 
-for name, server in pairs(servers) do
-  vim.lsp.config(name, server)
-  vim.lsp.enable(name)
-end
+  for name, server in pairs(servers) do
+    vim.lsp.config(name, server)
+    vim.lsp.enable(name)
+  end
+end)

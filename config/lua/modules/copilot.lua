@@ -13,7 +13,10 @@ local center_windows_with_buffer = util.center_windows_with_buffer
 --   npm install --global @github/copilot-language-server
 local copilot_disabled_filetypes = { env = true, DressingInput = true }
 
-vim.lsp.enable("copilot")
+-- nvim-lspconfig is deferred too, so enable after it loads
+util.defer_for_directory(function()
+  vim.lsp.enable("copilot")
+end)
 
 vim.api.nvim_create_autocmd("LspAttach", {
   group = vim.api.nvim_create_augroup("copilot-inline-completion", { clear = true }),
