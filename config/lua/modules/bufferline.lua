@@ -37,6 +37,16 @@ for key, color in pairs(diagnostic_colors) do
   end
 end
 
+-- Fyler replaces directory buffers right away. Unlist them so they do not count
+-- as a second buffer and flash the tabline. Register before bufferline's BufAdd
+vim.api.nvim_create_autocmd({ "BufAdd", "BufEnter" }, {
+  callback = function(args)
+    if vim.fn.isdirectory(vim.api.nvim_buf_get_name(args.buf)) == 1 then
+      vim.bo[args.buf].buflisted = false
+    end
+  end,
+})
+
 local max_name_length = 40
 require("bufferline").setup({
   highlights = diagnostic_highlights,
