@@ -396,8 +396,27 @@ vim.pack.add({
   gh("utilyre/barbecue.nvim"),
   gh("SmiteshP/nvim-navic"),
 })
+local winbar_exclude = { "fyler", "fyler_finder", "toggleterm", "directory", "" }
+-- barbecue fills the winbar only after the first draw, which moves text down a
+-- line. Reserve the line with a blank winbar. Register before barbecue's own
+-- autocmd, so it can still clear the winbar when hidden
+vim.api.nvim_create_autocmd("BufWinEnter", {
+  callback = function(args)
+    local win = vim.api.nvim_get_current_win()
+    if
+      vim.api.nvim_win_get_buf(win) == args.buf
+      and vim.api.nvim_win_get_config(win).relative == ""
+      and vim.bo[args.buf].buftype == ""
+      and vim.api.nvim_buf_get_name(args.buf) ~= ""
+      and not vim.tbl_contains(winbar_exclude, vim.bo[args.buf].filetype)
+      and vim.wo[win].winbar == ""
+    then
+      vim.wo[win][0].winbar = " "
+    end
+  end,
+})
 require("barbecue").setup({
-  exclude_filetypes = { "fyler", "fyler_finder", "toggleterm", "" },
+  exclude_filetypes = winbar_exclude,
   theme = {
     normal = { bg = vim.o.background == "light" and "#fafafa" or "#282c34" },
   },
