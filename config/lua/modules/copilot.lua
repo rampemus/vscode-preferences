@@ -11,7 +11,7 @@ local center_windows_with_buffer = util.center_windows_with_buffer
 -- lsp/copilot.lua).  See :h lsp-copilot and :h lsp-inline_completion.
 -- Requires `copilot-language-server` on $PATH:
 --   npm install --global @github/copilot-language-server
-local copilot_disabled_filetypes = { env = true, DressingInput = true }
+local copilot_disabled_filetypes = { env = true }
 
 -- nvim-lspconfig is deferred too, so enable after it loads
 util.after_ui(function()
