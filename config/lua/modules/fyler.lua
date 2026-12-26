@@ -5,6 +5,8 @@ local center_windows_with_buffer = util.center_windows_with_buffer
 
 -- Fyler opens directories, so skip the built-in listing that flashes before it
 vim.g.loaded_nvim_dir_plugin = true
+-- netrw is unused: Fyler lists directories, gx uses vim.ui.open
+vim.g.loaded_netrwPlugin = 1
 
 vim.pack.add({
   gh("A7Lavinraj/fyler.nvim"),
