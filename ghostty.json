@@ -37,10 +37,10 @@
             ],
             "from": [
             {
-                "key_code": "j",
+                "key_code": "j"
             },
             {
-                "key_code": "k",
+                "key_code": "k"
             }
             ],
             "to": 
