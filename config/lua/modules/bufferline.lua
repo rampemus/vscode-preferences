@@ -175,7 +175,7 @@ require("stickybuf").setup({
         if type(size) == "function" then
           size = size({ direction = "horizontal" })
         end
-        vim.api.nvim_win_set_height(term_win, size)
+        vim.api.nvim_win_resize(term_win, -1, size)
       end)
     end
     if vim.fn.UtilFiletype(bufnr) == 1 then

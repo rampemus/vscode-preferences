@@ -262,27 +262,42 @@ local function center_windows_with_buffer(filetype)
       buf = vim.api.nvim_win_get_buf(win),
     })
     if buf_type == filetype then
-      vim.api.nvim_win_set_width(win, center(vim.o.columns))
+      vim.api.nvim_win_resize(win, center(vim.o.columns), -1)
     end
   end
 end
 
--- Run fn after the first screen update; directories wait 50ms more for Fyler.
--- Headless runs (e.g. vim.pack.update) and late calls run fn now
+-- Deferred fns run one per event loop tick, so keys and redraws get through
+local after_ui_queue = {}
+local function run_after_ui_queue()
+  local fn = table.remove(after_ui_queue, 1)
+  if not fn then
+    return
+  end
+  local ok, err = pcall(fn)
+  if not ok then
+    vim.notify(err, vim.log.levels.ERROR)
+  end
+  vim.defer_fn(run_after_ui_queue, 0)
+end
+
+-- Run fn after the first screen update. Directories wait 300ms more, so Fyler
+-- and the startup picker fill first. Headless runs (e.g. vim.pack.update) and
+-- late calls run fn now
 local function after_ui(fn)
   if vim.v.vim_did_enter == 1 or #vim.api.nvim_list_uis() == 0 then
     fn()
     return
   end
-  local is_dir = vim.fn.argc() == 1 and vim.fn.isdirectory(vim.fn.argv(0)) == 1
+  table.insert(after_ui_queue, fn)
+  if #after_ui_queue > 1 then
+    return
+  end
+  local is_dir = vim.fn.argc() == 1 and vim.fn.isdirectory(vim.fn.argv(0) --[[@as string]]) == 1
   vim.api.nvim_create_autocmd("UIEnter", {
     once = true,
     callback = function()
-      if is_dir then
-        vim.defer_fn(fn, 50)
-      else
-        vim.schedule(fn)
-      end
+      vim.defer_fn(run_after_ui_queue, is_dir and 300 or 0)
     end,
   })
 end
