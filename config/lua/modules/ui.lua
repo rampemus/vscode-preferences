@@ -345,7 +345,7 @@ vim.api.nvim_create_autocmd("BufWinEnter", {
 })
 
 -- Not needed for the first draw
-util.defer_for_directory(function()
+util.after_ui(function()
   -- blame.nvim: git blame overlay (disabled in firenvim)
   vim.pack.add({ gh("FabijanZulj/blame.nvim") })
   ---@diagnostic disable-next-line: missing-fields

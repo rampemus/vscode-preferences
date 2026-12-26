@@ -14,7 +14,7 @@ local center_windows_with_buffer = util.center_windows_with_buffer
 local copilot_disabled_filetypes = { env = true, DressingInput = true }
 
 -- nvim-lspconfig is deferred too, so enable after it loads
-util.defer_for_directory(function()
+util.after_ui(function()
   vim.lsp.enable("copilot")
 end)
 

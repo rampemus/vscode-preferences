@@ -164,7 +164,7 @@ local servers = {
 }
 
 -- vim.lsp.enable also attaches to buffers opened before a late load
-util.defer_for_directory(function()
+util.after_ui(function()
   vim.pack.add({
     gh("neovim/nvim-lspconfig"),
     gh("mason-org/mason.nvim"),

@@ -16,7 +16,7 @@ require("ibl").setup({
   },
 })
 
-util.defer_for_directory(function()
+util.after_ui(function()
   vim.pack.add({ gh("NvChad/nvim-colorizer.lua") })
   require("colorizer").setup({
     filetypes = { "*" },
@@ -32,6 +32,14 @@ util.defer_for_directory(function()
       },
     },
   })
+  -- Buffers opened before the late load have missed their FileType event
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].filetype ~= "" then
+      vim.api.nvim_buf_call(buf, function()
+        vim.api.nvim_exec_autocmds("FileType", { group = "ColorizerSetup", buffer = buf })
+      end)
+    end
+  end
 
   vim.pack.add({ gh("mcauley-penney/visual-whitespace.nvim") })
   require("visual-whitespace").setup({

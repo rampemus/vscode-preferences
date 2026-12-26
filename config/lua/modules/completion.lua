@@ -4,7 +4,7 @@ local gh = util.gh
 -- [[ Autodetect indent ]]
 vim.pack.add({ gh("tpope/vim-sleuth") })
 
-util.defer_for_directory(function()
+util.after_ui(function()
   -- [[ Autopairs ]]
   vim.pack.add({ gh("windwp/nvim-autopairs") })
   require("nvim-autopairs").setup()

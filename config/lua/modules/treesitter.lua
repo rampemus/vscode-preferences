@@ -1,7 +1,7 @@
 local util = require("modules.util")
 local gh = util.gh
 
-util.defer_for_directory(function()
+util.after_ui(function()
   -- [[ Configure Treesitter ]]
   -- NOTE: You can also specify a branch or a specific commit
   vim.pack.add({
