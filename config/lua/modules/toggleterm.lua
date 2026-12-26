@@ -7,11 +7,13 @@ local map_write = util.map_write
 
 vim.pack.add({ gh("akinsho/nvim-toggleterm.lua") })
 
-require("toggleterm").setup({
-  open_mapping = [[<C-w><C-t>]],
-  auto_scroll = false,
-  start_in_insert = false,
-})
+util.after_ui(function()
+  require("toggleterm").setup({
+    open_mapping = [[<C-w><C-t>]],
+    auto_scroll = false,
+    start_in_insert = false,
+  })
+end)
 
 vim.api.nvim_create_autocmd("TermOpen", {
   pattern = "term://*toggleterm#*",
