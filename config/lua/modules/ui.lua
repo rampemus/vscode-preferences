@@ -424,4 +424,10 @@ util.after_ui(function()
       normal = { bg = vim.o.background == "light" and "#fafafa" or "#282c34" },
     },
   })
+  -- Windows opened before the late load have missed the update events
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if vim.api.nvim_win_get_config(win).relative == "" then
+      require("barbecue.ui").update(win)
+    end
+  end
 end)
