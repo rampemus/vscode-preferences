@@ -7,6 +7,8 @@ require("ibl").setup({
     tab_char = { "▌" },
   },
   scope = {
+    -- Scope builds a treesitter parser, slow for TypeScript; enabled below
+    enabled = false,
     show_start = false,
     highlight = { "Comment" },
     show_end = false,
@@ -17,6 +19,8 @@ require("ibl").setup({
 })
 
 util.after_ui(function()
+  require("ibl").update({ scope = { enabled = true } })
+
   vim.pack.add({ gh("NvChad/nvim-colorizer.lua") })
   require("colorizer").setup({
     filetypes = { "*" },
