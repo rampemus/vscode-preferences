@@ -17,7 +17,6 @@ util.after_ui(function()
   if vim.fn.isdirectory(textobj_path) == 1 then
     vim.opt.runtimepath:append(textobj_path)
     -- af/if = function outer/inner, ac/ic = class outer/inner
-    local ts_select = require("nvim-treesitter-textobjects.select")
     for lhs, query in pairs({
       af = "@function.outer",
       ["if"] = "@function.inner",
@@ -25,7 +24,7 @@ util.after_ui(function()
       ic = "@class.inner",
     }) do
       vim.keymap.set({ "x", "o" }, lhs, function()
-        ts_select.select_textobject(query, "textobjects")
+        require("nvim-treesitter-textobjects.select").select_textobject(query, "textobjects")
       end, { desc = "Textobject: " .. query })
     end
   end
@@ -65,8 +64,8 @@ util.after_ui(function()
       return
     end
 
-    -- Enable treesitter based folds
-    local has_indent_query = vim.treesitter.query.get(language, "indents") ~= nil
+    -- Find the indents file without compiling the query (slow for TypeScript)
+    local has_indent_query = #vim.treesitter.query.get_files(language, "indents") > 0
 
     -- Enable treesitter based indentation
     if has_indent_query then
