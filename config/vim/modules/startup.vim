@@ -2,7 +2,8 @@
 command! EditAndLspRestart :e! | call timer_start(1500, {-> execute('lsp restart')})
 
 " Telescope commands
-command! -nargs=0 OldFilesProject :lua require('telescope.builtin').oldfiles({ cwd_only = true })
+" Startup page opens this before the deferred telescope setup
+command! -nargs=0 OldFilesProject :lua require('modules.telescope').setup(); require('telescope.builtin').oldfiles({ cwd_only = true })
 
 " After opening Vim wait for 10 ms and open old files
 function! StartupPage()

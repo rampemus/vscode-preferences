@@ -13,8 +13,12 @@ if vim.fn.executable("make") == 1 then
 end
 vim.pack.add(telescope_plugins)
 
--- Not needed for the first draw
-util.after_ui(function()
+local did_setup = false
+local function setup()
+  if did_setup then
+    return
+  end
+  did_setup = true
   local function filenameFirst(_, path)
     local tail = vim.fs.basename(path)
     local parent = vim.fs.dirname(path)
@@ -333,4 +337,9 @@ util.after_ui(function()
       builtin.live_grep({ search_dirs = { git_root } })
     end
   end, {})
-end)
+end
+
+-- Not needed for the first draw. Pickers opened earlier call setup themselves
+util.after_ui(setup)
+
+return { setup = setup }
