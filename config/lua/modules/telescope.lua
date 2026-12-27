@@ -83,6 +83,126 @@ local function setup()
     vim.schedule(try_select)
   end
 
+  -- Restyle diff previews (git_commits, git_bcommits, git_status, git_stash):
+  -- file headers as bars, git metadata hidden, +/- lines with full-width background
+  local diff_ns = vim.api.nvim_create_namespace("telescope_diff_style")
+  local header_noise = {
+    "^index ", "^%-%-%- ", "^%+%+%+ ", "^new file mode", "^deleted file mode", "^old mode", "^new mode",
+    "^similarity index", "^dissimilarity index", "^rename from", "^rename to", "^copy from", "^copy to",
+  }
+  local status_hl = { A = "Added", D = "Removed", M = "Changed", R = "Changed" }
+
+  local function style_diff(bufnr)
+    if not vim.api.nvim_buf_is_valid(bufnr) then
+      return
+    end
+    vim.api.nvim_buf_clear_namespace(bufnr, diff_ns, 0, -1)
+    local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+    local function mark(row, opts)
+      pcall(vim.api.nvim_buf_set_extmark, bufnr, diff_ns, row, 0, opts)
+    end
+
+    local file_row, in_header, status, added, removed, path
+    local function flush_file()
+      if not file_row then
+        return
+      end
+      mark(file_row, {
+        end_col = #lines[file_row + 1],
+        conceal = "",
+        virt_text = {
+          { " " .. status .. " ", { "TelescopeDiffFileLine", status_hl[status] } },
+          { path .. " ", { "TelescopeDiffFileLine", "Title" } },
+          { "+" .. added, { "TelescopeDiffFileLine", "Added" } },
+          { " -" .. removed .. " ", { "TelescopeDiffFileLine", "Removed" } },
+        },
+        virt_text_pos = "inline",
+        hl_mode = "combine",
+        line_hl_group = "TelescopeDiffFileLine",
+        -- Blank gap between files
+        virt_lines = file_row > 0 and { { { "", "Normal" } } } or nil,
+        virt_lines_above = true,
+      })
+    end
+
+    for i, line in ipairs(lines) do
+      local row = i - 1
+      local a, b = line:match("^diff %-%-git a/(.-) b/(.*)$")
+      if a then
+        flush_file()
+        file_row, in_header, status, added, removed = row, true, "M", 0, 0
+        path = a == b and a or (a .. " → " .. b)
+      elseif in_header and line:match("^@@") == nil then
+        if line:match("^new file mode") then
+          status = "A"
+        elseif line:match("^deleted file mode") then
+          status = "D"
+        elseif line:match("^rename from") then
+          status = "R"
+        end
+        for _, pattern in ipairs(header_noise) do
+          if line:match(pattern) then
+            mark(row, { end_col = #line, conceal_lines = "" })
+            break
+          end
+        end
+      elseif line:match("^@@") then
+        in_header = false
+        local head, start = line:match("^(@@ %-%S+ %+(%d+)[^@]* @@ ?)")
+        if head then
+          mark(row, {
+            end_col = #head,
+            conceal = "",
+            virt_text = { { "L" .. start .. " ", "TelescopeDiffHunk" } },
+            virt_text_pos = "inline",
+          })
+          mark(row, { end_col = #line, hl_group = "TelescopeDiffHunk" })
+        end
+      elseif line:sub(1, 1) == "+" then
+        added = added + 1
+        mark(row, { line_hl_group = "DiffAdd" })
+        mark(row, { end_col = 1, conceal = "" })
+      elseif line:sub(1, 1) == "-" then
+        removed = removed + 1
+        mark(row, { line_hl_group = "DiffDelete" })
+        mark(row, { end_col = 1, conceal = "" })
+      elseif line:sub(1, 1) == " " and not in_header then
+        -- Hide context lines' marker column too, so indentation lines up
+        mark(row, { end_col = 1, conceal = "" })
+      elseif line:match("^\\ ") then
+        mark(row, { end_col = #line, hl_group = "Comment" })
+      end
+    end
+    flush_file()
+
+    -- Conceal needs window options; the window shows the buffer once the job ends
+    vim.schedule(function()
+      for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
+        vim.wo[win].conceallevel = 2
+        vim.wo[win].concealcursor = "nc"
+      end
+    end)
+  end
+
+  -- :colorscheme clears these, so set them again after it
+  local function set_diff_hl()
+    vim.api.nvim_set_hl(0, "TelescopeDiffFileLine", { link = "CursorLine", default = true })
+    vim.api.nvim_set_hl(0, "TelescopeDiffHunk", { link = "Comment", default = true })
+  end
+  set_diff_hl()
+  vim.api.nvim_create_autocmd("ColorScheme", { callback = set_diff_hl })
+
+  local putils = require("telescope.previewers.utils")
+  local highlighter = putils.highlighter
+  ---@diagnostic disable-next-line: duplicate-set-field
+  putils.highlighter = function(bufnr, ft, ...)
+    local result = highlighter(bufnr, ft, ...)
+    if ft == "diff" then
+      style_diff(bufnr)
+    end
+    return result
+  end
+
   vim.api.nvim_create_autocmd("FileType", {
     pattern = "TelescopeResults",
     callback = function(ctx)
