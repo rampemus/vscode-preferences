@@ -84,13 +84,56 @@ local function setup()
   end
 
   -- Restyle diff previews (git_commits, git_bcommits, git_status, git_stash):
-  -- file headers as bars, git metadata hidden, +/- lines with full-width background
+  -- file headers as bars, git metadata hidden, +/- lines with full-width background,
+  -- modified lines (similar removed/added pairs) shown once in blue with the changed columns marked
   local diff_ns = vim.api.nvim_create_namespace("telescope_diff_style")
   local header_noise = {
     "^index ", "^%-%-%- ", "^%+%+%+ ", "^new file mode", "^deleted file mode", "^old mode", "^new mode",
     "^similarity index", "^dissimilarity index", "^rename from", "^rename to", "^copy from", "^copy to",
   }
   local status_hl = { A = "Added", D = "Removed", M = "Changed", R = "Changed" }
+
+  -- Characters of a line without its +/- marker, with each one's byte column (marker included)
+  local function split_chars(line)
+    local chars, cols, col = {}, {}, 1
+    for _, ch in ipairs(vim.fn.split(line:sub(2), [[\zs]])) do
+      chars[#chars + 1], cols[#cols + 1] = ch, col
+      col = col + #ch
+    end
+    cols[#cols + 1] = col
+    return chars, cols
+  end
+
+  -- Changed byte ranges in the added line and text deleted from it (with its byte column),
+  -- nil when the pair is too different to call it a modification
+  ---@return { ranges: integer[][], deleted: [integer, string][] }?
+  local function changed_cols(old, new)
+    if #old > 500 or #new > 500 then
+      return nil
+    end
+    local oc = split_chars(old)
+    local nc, ncols = split_chars(new)
+    if #oc == 0 or #nc == 0 then
+      return nil
+    end
+    -- Diff one character per line
+    local hunks = vim.text.diff(table.concat(oc, "\n") .. "\n", table.concat(nc, "\n") .. "\n", { result_type = "indices" })
+    local new_ranges, deleted, changed = {}, {}, 0
+    for _, h in ipairs(hunks --[[@as integer[][] ]]) do
+      local sa, ca, sb, cb = h[1], h[2], h[3], h[4]
+      changed = changed + ca + cb
+      if cb > 0 then
+        new_ranges[#new_ranges + 1] = { ncols[sb], ncols[sb + cb] }
+      elseif ca > 0 then
+        -- Pure deletion: sb is the char after which the text was removed
+        deleted[#deleted + 1] = { ncols[sb + 1], table.concat(oc, "", sa, sa + ca - 1) }
+      end
+    end
+    if changed / (#oc + #nc) > 0.6 then
+      return nil
+    end
+    return { ranges = new_ranges, deleted = deleted }
+  end
 
   local function style_diff(bufnr)
     if not vim.api.nvim_buf_is_valid(bufnr) then
@@ -125,8 +168,47 @@ local function setup()
       })
     end
 
+    -- Rows of the current run of removed lines and the added lines after it
+    local dels, adds = {}, {}
+    local function flush_block()
+      for k, del in ipairs(dels) do
+        local add = adds[k]
+        local change = add and changed_cols(lines[del + 1], lines[add + 1])
+        if change then
+          -- Modified line shown once, like diff mode: old line hidden, changes marked in the new one
+          mark(del, { end_col = #lines[del + 1], conceal_lines = "" })
+          mark(add, { line_hl_group = "TelescopeDiffChange" })
+          for _, r in ipairs(change.ranges) do
+            pcall(vim.api.nvim_buf_set_extmark, bufnr, diff_ns, add, r[1], {
+              end_col = r[2],
+              hl_group = "TelescopeDiffText",
+            })
+          end
+          for _, d in ipairs(change.deleted) do
+            pcall(vim.api.nvim_buf_set_extmark, bufnr, diff_ns, add, d[1], {
+              virt_text = { { d[2], "TelescopeDiffDeleteText" } },
+              virt_text_pos = "inline",
+            })
+          end
+        else
+          mark(del, { line_hl_group = "DiffDelete" })
+          if add then
+            mark(add, { line_hl_group = "DiffAdd" })
+          end
+        end
+      end
+      for k = #dels + 1, #adds do
+        mark(adds[k], { line_hl_group = "DiffAdd" })
+      end
+      dels, adds = {}, {}
+    end
+
     for i, line in ipairs(lines) do
       local row = i - 1
+      local first = line:sub(1, 1)
+      if (first ~= "+" and first ~= "-") or in_header or (first == "-" and #adds > 0) then
+        flush_block()
+      end
       local a, b = line:match("^diff %-%-git a/(.-) b/(.*)$")
       if a then
         flush_file()
@@ -158,13 +240,13 @@ local function setup()
           })
           mark(row, { end_col = #line, hl_group = "TelescopeDiffHunk" })
         end
-      elseif line:sub(1, 1) == "+" then
+      elseif first == "+" then
         added = added + 1
-        mark(row, { line_hl_group = "DiffAdd" })
+        adds[#adds + 1] = row
         mark(row, { end_col = 1, conceal = "" })
-      elseif line:sub(1, 1) == "-" then
+      elseif first == "-" then
         removed = removed + 1
-        mark(row, { line_hl_group = "DiffDelete" })
+        dels[#dels + 1] = row
         mark(row, { end_col = 1, conceal = "" })
       elseif line:sub(1, 1) == " " and not in_header then
         -- Hide context lines' marker column too, so indentation lines up
@@ -173,6 +255,7 @@ local function setup()
         mark(row, { end_col = #line, hl_group = "Comment" })
       end
     end
+    flush_block()
     flush_file()
 
     -- Conceal needs window options; the window shows the buffer once the job ends
@@ -188,6 +271,10 @@ local function setup()
   local function set_diff_hl()
     vim.api.nvim_set_hl(0, "TelescopeDiffFileLine", { link = "CursorLine", default = true })
     vim.api.nvim_set_hl(0, "TelescopeDiffHunk", { link = "Comment", default = true })
+    vim.api.nvim_set_hl(0, "TelescopeDiffChange", { link = "DiffChange", default = true })
+    vim.api.nvim_set_hl(0, "TelescopeDiffText", { link = "DiffText", default = true })
+    local removed_fg = vim.api.nvim_get_hl(0, { name = "Removed", link = false }).fg
+    vim.api.nvim_set_hl(0, "TelescopeDiffDeleteText", { fg = removed_fg, strikethrough = true, default = true })
   end
   set_diff_hl()
   vim.api.nvim_create_autocmd("ColorScheme", { callback = set_diff_hl })
