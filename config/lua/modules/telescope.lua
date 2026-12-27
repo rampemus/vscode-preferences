@@ -85,7 +85,8 @@ local function setup()
 
   -- Restyle diff previews (git_commits, git_bcommits, git_status, git_stash):
   -- file headers as bars, git metadata hidden, +/- lines with full-width background,
-  -- modified lines (similar removed/added pairs) shown once in blue with the changed columns marked
+  -- modified lines (similar removed/added pairs) shown once in blue with the changed columns marked,
+  -- code syntax highlighted with each file's treesitter parser
   local diff_ns = vim.api.nvim_create_namespace("telescope_diff_style")
   local header_noise = {
     "^index ", "^%-%-%- ", "^%+%+%+ ", "^new file mode", "^deleted file mode", "^old mode", "^new mode",
@@ -135,6 +136,48 @@ local function setup()
     return { ranges = new_ranges, deleted = deleted }
   end
 
+  -- Syntax highlight one version (old or new) of a file's diff lines with its treesitter parser.
+  -- rows are 0-based buffer rows of that version, in order; their marker column is skipped
+  local function highlight_code(bufnr, lines, file_path, rows)
+    if #rows == 0 or #rows > 5000 then
+      return
+    end
+    local ft = vim.filetype.match({ filename = file_path })
+    local lang = ft and vim.treesitter.language.get_lang(ft)
+    if not lang or not vim.treesitter.language.add(lang) then
+      return
+    end
+    local query = vim.treesitter.query.get(lang, "highlights")
+    if not query then
+      return
+    end
+    local src_lines = {}
+    for k, row in ipairs(rows) do
+      src_lines[k] = lines[row + 1]:sub(2)
+    end
+    local src = table.concat(src_lines, "\n")
+    local tree = vim.treesitter.get_string_parser(src, lang):parse()[1]
+    for id, node, metadata in query:iter_captures(tree:root(), src, 0, -1) do
+      local name = query.captures[id]
+      if name ~= "spell" and name ~= "nospell" and not name:match("^_") then
+        local priority = tonumber(metadata.priority or (metadata[id] and metadata[id].priority)) or 100
+        local sr, sc, er, ec = node:range()
+        -- Split multiline captures, version rows are not adjacent in the buffer
+        for r = sr, er do
+          local scol = r == sr and sc or 0
+          local ecol = r == er and ec or #src_lines[r + 1]
+          if ecol > scol then
+            vim.api.nvim_buf_set_extmark(bufnr, diff_ns, rows[r + 1], scol + 1, {
+              end_col = ecol + 1,
+              hl_group = "@" .. name .. "." .. lang,
+              priority = priority,
+            })
+          end
+        end
+      end
+    end
+  end
+
   local function style_diff(bufnr)
     if not vim.api.nvim_buf_is_valid(bufnr) then
       return
@@ -145,10 +188,18 @@ local function setup()
       pcall(vim.api.nvim_buf_set_extmark, bufnr, diff_ns, row, 0, opts)
     end
 
-    local file_row, in_header, status, added, removed, path
+    local file_row, in_header, status, added, removed, path, new_path
+    -- Buffer rows of the old (context and -) and new (context and +) file versions
+    local old_rows, new_rows
     local function flush_file()
       if not file_row then
         return
+      end
+      for _, rows in ipairs({ old_rows, new_rows }) do
+        local ok, err = pcall(highlight_code, bufnr, lines, new_path, rows)
+        if not ok then
+          vim.notify_once("Diff preview syntax: " .. err, vim.log.levels.DEBUG)
+        end
       end
       mark(file_row, {
         end_col = #lines[file_row + 1],
@@ -213,7 +264,7 @@ local function setup()
       if a then
         flush_file()
         file_row, in_header, status, added, removed = row, true, "M", 0, 0
-        path = a == b and a or (a .. " → " .. b)
+        path, new_path, old_rows, new_rows = a == b and a or (a .. " → " .. b), b, {}, {}
       elseif in_header and line:match("^@@") == nil then
         if line:match("^new file mode") then
           status = "A"
@@ -243,20 +294,30 @@ local function setup()
       elseif first == "+" then
         added = added + 1
         adds[#adds + 1] = row
+        new_rows[#new_rows + 1] = row
         mark(row, { end_col = 1, conceal = "" })
       elseif first == "-" then
         removed = removed + 1
         dels[#dels + 1] = row
+        old_rows[#old_rows + 1] = row
         mark(row, { end_col = 1, conceal = "" })
-      elseif line:sub(1, 1) == " " and not in_header then
+      elseif first == " " and file_row and not in_header then
         -- Hide context lines' marker column too, so indentation lines up
         mark(row, { end_col = 1, conceal = "" })
+        old_rows[#old_rows + 1] = row
+        new_rows[#new_rows + 1] = row
       elseif line:match("^\\ ") then
         mark(row, { end_col = #line, hl_group = "Comment" })
       end
     end
     flush_block()
     flush_file()
+
+    -- Code has its own syntax colours now, so +/- lines are marked by background only
+    if file_row then
+      pcall(vim.treesitter.stop, bufnr)
+      vim.bo[bufnr].syntax = ""
+    end
 
     -- Conceal needs window options; the window shows the buffer once the job ends
     vim.schedule(function()
