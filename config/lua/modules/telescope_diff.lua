@@ -11,6 +11,54 @@ local header_noise = {
   "^similarity index", "^dissimilarity index", "^rename from", "^rename to", "^copy from", "^copy to",
 }
 local status_hl = { A = "Added", D = "Removed", M = "Changed", R = "Changed" }
+local escapes = { a = "\a", b = "\b", f = "\f", n = "\n", r = "\r", t = "\t", v = "\v" }
+
+-- Unquote a C-style quoted git path starting at pos, returns the path and the position after it
+local function read_quoted(s, pos)
+  local out, i = {}, pos + 1
+  while i <= #s do
+    local c = s:sub(i, i)
+    if c == '"' then
+      return table.concat(out), i + 1
+    elseif c == "\\" then
+      local oct = s:match("^[0-7][0-7][0-7]", i + 1)
+      if oct then
+        out[#out + 1], i = string.char(tonumber(oct, 8)), i + 4
+      else
+        local e = s:sub(i + 1, i + 1)
+        out[#out + 1], i = escapes[e] or e, i + 2
+      end
+    else
+      out[#out + 1], i = c, i + 1
+    end
+  end
+end
+
+-- Old and new paths of a "diff --git" line; git quotes paths with special or non-ASCII characters
+local function git_paths(line)
+  local rest = line:match("^diff %-%-git (.*)$")
+  if not rest then
+    return nil
+  end
+  local a, b
+  if rest:sub(1, 1) == '"' then
+    local next_pos
+    a, next_pos = read_quoted(rest, 1)
+    rest = a and rest:sub(next_pos + 1) or ""
+  else
+    a, b = rest:match("^(a/.-) (b/.*)$")
+    if not a then
+      a, rest = rest:match('^(a/.-) (".*)$')
+    end
+  end
+  if a and not b and rest then
+    b = rest:sub(1, 1) == '"' and read_quoted(rest, 1) or rest
+  end
+  a, b = a and a:match("^a/(.*)"), b and b:match("^b/(.*)")
+  if a and b then
+    return a, b
+  end
+end
 
 -- Characters of a line without its +/- marker, with each one's byte column (marker included)
 local function split_chars(line)
@@ -168,7 +216,7 @@ local function style_diff(bufnr)
     if (first ~= "+" and first ~= "-") or in_header or (first == "-" and #adds > 0) then
       flush_block()
     end
-    local a, b = line:match("^diff %-%-git a/(.-) b/(.*)$")
+    local a, b = git_paths(line)
     if a then
       flush_file()
       file_row, in_header, status, added, removed = row, true, "M", 0, 0
@@ -199,12 +247,12 @@ local function style_diff(bufnr)
         })
         mark(row, { end_col = #line, hl_group = "TelescopeDiffHunk" })
       end
-    elseif first == "+" then
+    elseif first == "+" and file_row then
       added = added + 1
       adds[#adds + 1] = row
       new_rows[#new_rows + 1] = row
       mark(row, { end_col = 1, conceal = "" })
-    elseif first == "-" then
+    elseif first == "-" and file_row then
       removed = removed + 1
       dels[#dels + 1] = row
       old_rows[#old_rows + 1] = row
@@ -227,11 +275,12 @@ local function style_diff(bufnr)
     vim.bo[bufnr].syntax = ""
   end
 
-  -- Conceal needs window options; the window shows the buffer once the job ends
+  -- Conceal needs window options; the window shows the buffer once the job ends.
+  -- Set them local to this buffer, so later non-diff previews in the window stay unconcealed
   vim.schedule(function()
     for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
-      vim.wo[win].conceallevel = 2
-      vim.wo[win].concealcursor = "nc"
+      vim.wo[win][0].conceallevel = 2
+      vim.wo[win][0].concealcursor = "nc"
     end
   end)
 end
