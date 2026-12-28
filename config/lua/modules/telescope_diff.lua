@@ -23,9 +23,8 @@ local function split_chars(line)
   return chars, cols
 end
 
--- Changed byte ranges in the added line and text deleted from it (with its byte column),
--- nil when the pair is too different to call it a modification
----@return { ranges: integer[][], deleted: [integer, string][] }?
+-- Changed byte ranges in the added line, nil when the pair is too different to call it a modification
+---@return integer[][]?
 local function changed_cols(old, new)
   if #old > 500 or #new > 500 then
     return nil
@@ -37,21 +36,18 @@ local function changed_cols(old, new)
   end
   -- Diff one character per line
   local hunks = vim.text.diff(table.concat(oc, "\n") .. "\n", table.concat(nc, "\n") .. "\n", { result_type = "indices" })
-  local new_ranges, deleted, changed = {}, {}, 0
+  local new_ranges, changed = {}, 0
   for _, h in ipairs(hunks --[[@as integer[][] ]]) do
-    local sa, ca, sb, cb = h[1], h[2], h[3], h[4]
+    local ca, sb, cb = h[2], h[3], h[4]
     changed = changed + ca + cb
     if cb > 0 then
       new_ranges[#new_ranges + 1] = { ncols[sb], ncols[sb + cb] }
-    elseif ca > 0 then
-      -- Pure deletion: sb is the char after which the text was removed
-      deleted[#deleted + 1] = { ncols[sb + 1], table.concat(oc, "", sa, sa + ca - 1) }
     end
   end
   if changed / (#oc + #nc) > 0.6 then
     return nil
   end
-  return { ranges = new_ranges, deleted = deleted }
+  return new_ranges
 end
 
 -- Syntax highlight one version (old or new) of a file's diff lines with its treesitter parser.
@@ -142,21 +138,15 @@ local function style_diff(bufnr)
   local function flush_block()
     for k, del in ipairs(dels) do
       local add = adds[k]
-      local change = add and changed_cols(lines[del + 1], lines[add + 1])
-      if change then
+      local ranges = add and changed_cols(lines[del + 1], lines[add + 1])
+      if ranges then
         -- Modified line shown once, like diff mode: old line hidden, changes marked in the new one
         mark(del, { end_col = #lines[del + 1], conceal_lines = "" })
         mark(add, { line_hl_group = "TelescopeDiffChange" })
-        for _, r in ipairs(change.ranges) do
+        for _, r in ipairs(ranges) do
           pcall(vim.api.nvim_buf_set_extmark, bufnr, diff_ns, add, r[1], {
             end_col = r[2],
             hl_group = "TelescopeDiffText",
-          })
-        end
-        for _, d in ipairs(change.deleted) do
-          pcall(vim.api.nvim_buf_set_extmark, bufnr, diff_ns, add, d[1], {
-            virt_text = { { d[2], "TelescopeDiffDeleteText" } },
-            virt_text_pos = "inline",
           })
         end
       else
@@ -254,8 +244,6 @@ function M.setup()
     vim.api.nvim_set_hl(0, "TelescopeDiffHunk", { link = "Comment", default = true })
     vim.api.nvim_set_hl(0, "TelescopeDiffChange", { link = "DiffChange", default = true })
     vim.api.nvim_set_hl(0, "TelescopeDiffText", { link = "DiffText", default = true })
-    local removed_fg = vim.api.nvim_get_hl(0, { name = "Removed", link = false }).fg
-    vim.api.nvim_set_hl(0, "TelescopeDiffDeleteText", { fg = removed_fg, strikethrough = true, default = true })
   end
   set_diff_hl()
   vim.api.nvim_create_autocmd("ColorScheme", { callback = set_diff_hl })
