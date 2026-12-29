@@ -1,19 +1,25 @@
--- Restyle Telescope's git diff previews (git_commits, git_bcommits, git_status, git_stash):
--- file headers as bars, git metadata hidden, +/- lines with full-width background,
--- modified lines (similar removed/added pairs) shown once in blue with the changed columns marked,
+-- Restyle Telescope's git diff previews (git_commits, git_bcommits,
+-- git_status, git_stash): file headers as bars, git metadata hidden,
+-- +/- lines with full-width background, modified lines (similar
+-- removed/added pairs) shown once in blue with the changed columns marked,
 -- code syntax highlighted with each file's treesitter parser
 
 local M = {}
 
 local diff_ns = vim.api.nvim_create_namespace("telescope_diff_style")
+-- stylua: ignore
 local header_noise = {
-  "^index ", "^%-%-%- ", "^%+%+%+ ", "^new file mode", "^deleted file mode", "^old mode", "^new mode",
-  "^similarity index", "^dissimilarity index", "^rename from", "^rename to", "^copy from", "^copy to",
+  "^index ", "^%-%-%- ", "^%+%+%+ ",
+  "^new file mode", "^deleted file mode", "^old mode", "^new mode",
+  "^similarity index", "^dissimilarity index",
+  "^rename from", "^rename to", "^copy from", "^copy to",
 }
 local status_hl = { A = "Added", D = "Removed", M = "Changed", R = "Changed" }
-local escapes = { a = "\a", b = "\b", f = "\f", n = "\n", r = "\r", t = "\t", v = "\v" }
+local escapes =
+  { a = "\a", b = "\b", f = "\f", n = "\n", r = "\r", t = "\t", v = "\v" }
 
--- Unquote a C-style quoted git path starting at pos, returns the path and the position after it
+-- Unquote a C-style quoted git path starting at pos,
+-- returns the path and the position after it
 local function read_quoted(s, pos)
   local out, i = {}, pos + 1
   while i <= #s do
@@ -34,7 +40,8 @@ local function read_quoted(s, pos)
   end
 end
 
--- Old and new paths of a "diff --git" line; git quotes paths with special or non-ASCII characters
+-- Old and new paths of a "diff --git" line;
+-- git quotes paths with special or non-ASCII characters
 local function git_paths(line)
   local rest = line:match("^diff %-%-git (.*)$")
   if not rest then
@@ -60,7 +67,8 @@ local function git_paths(line)
   end
 end
 
--- Characters of a line without its +/- marker, with each one's byte column (marker included)
+-- Characters of a line without its +/- marker,
+-- with each one's byte column (marker included)
 local function split_chars(line)
   local chars, cols, col = {}, {}, 1
   for _, ch in ipairs(vim.fn.split(line:sub(2), [[\zs]])) do
@@ -71,7 +79,8 @@ local function split_chars(line)
   return chars, cols
 end
 
--- Changed byte ranges in the added line, nil when the pair is too different to call it a modification
+-- Changed byte ranges in the added line,
+-- nil when the pair is too different to call it a modification
 ---@return integer[][]?
 local function changed_cols(old, new)
   if #old > 500 or #new > 500 then
@@ -83,9 +92,12 @@ local function changed_cols(old, new)
     return nil
   end
   -- Diff one character per line
-  local hunks = vim.text.diff(table.concat(oc, "\n") .. "\n", table.concat(nc, "\n") .. "\n", { result_type = "indices" })
+  local old_text = table.concat(oc, "\n") .. "\n"
+  local new_text = table.concat(nc, "\n") .. "\n"
+  local hunks = vim.text.diff(old_text, new_text, { result_type = "indices" })
+  ---@cast hunks integer[][]
   local new_ranges, changed = {}, 0
-  for _, h in ipairs(hunks --[[@as integer[][] ]]) do
+  for _, h in ipairs(hunks) do
     local ca, sb, cb = h[2], h[3], h[4]
     changed = changed + ca + cb
     if cb > 0 then
@@ -98,8 +110,9 @@ local function changed_cols(old, new)
   return new_ranges
 end
 
--- Syntax highlight one version (old or new) of a file's diff lines with its treesitter parser.
--- rows are 0-based buffer rows of that version, in order; their marker column is skipped
+-- Syntax highlight one version (old or new) of a file's diff lines with
+-- its treesitter parser. rows are 0-based buffer rows of that version,
+-- in order; their marker column is skipped
 local function highlight_code(bufnr, lines, file_path, rows)
   if #rows == 0 or #rows > 5000 then
     return
@@ -122,7 +135,9 @@ local function highlight_code(bufnr, lines, file_path, rows)
   for id, node, metadata in query:iter_captures(tree:root(), src, 0, -1) do
     local name = query.captures[id]
     if name ~= "spell" and name ~= "nospell" and not name:match("^_") then
-      local priority = tonumber(metadata.priority or (metadata[id] and metadata[id].priority)) or 100
+      local capture_meta = metadata[id] or {}
+      local priority = tonumber(metadata.priority or capture_meta.priority)
+        or 100
       local sr, sc, er, ec = node:range()
       -- Split multiline captures, version rows are not adjacent in the buffer
       for r = sr, er do
@@ -151,7 +166,8 @@ local function style_diff(bufnr)
   end
 
   local file_row, in_header, status, added, removed, path, new_path
-  -- Buffer rows of the old (context and -) and new (context and +) file versions
+  -- Buffer rows of the old (context and -) and new (context and +)
+  -- file versions
   local old_rows, new_rows
   local function flush_file()
     if not file_row then
@@ -167,7 +183,10 @@ local function style_diff(bufnr)
       end_col = #lines[file_row + 1],
       conceal = "",
       virt_text = {
-        { " " .. status .. " ", { "TelescopeDiffFileLine", status_hl[status] } },
+        {
+          " " .. status .. " ",
+          { "TelescopeDiffFileLine", status_hl[status] },
+        },
         { path .. " ", { "TelescopeDiffFileLine", "Title" } },
         { "+" .. added, { "TelescopeDiffFileLine", "Added" } },
         { " -" .. removed .. " ", { "TelescopeDiffFileLine", "Removed" } },
@@ -188,7 +207,8 @@ local function style_diff(bufnr)
       local add = adds[k]
       local ranges = add and changed_cols(lines[del + 1], lines[add + 1])
       if ranges then
-        -- Modified line shown once, like diff mode: old line hidden, changes marked in the new one
+        -- Modified line shown once, like diff mode: old line hidden,
+        -- changes marked in the new one
         mark(del, { end_col = #lines[del + 1], conceal_lines = "" })
         mark(add, { line_hl_group = "TelescopeDiffChange" })
         for _, r in ipairs(ranges) do
@@ -213,14 +233,16 @@ local function style_diff(bufnr)
   for i, line in ipairs(lines) do
     local row = i - 1
     local first = line:sub(1, 1)
-    if (first ~= "+" and first ~= "-") or in_header or (first == "-" and #adds > 0) then
+    local is_change = first == "+" or first == "-"
+    if not is_change or in_header or (first == "-" and #adds > 0) then
       flush_block()
     end
     local a, b = git_paths(line)
     if a then
       flush_file()
       file_row, in_header, status, added, removed = row, true, "M", 0, 0
-      path, new_path, old_rows, new_rows = a == b and a or (a .. " → " .. b), b, {}, {}
+      path = a == b and a or (a .. " → " .. b)
+      new_path, old_rows, new_rows = b, {}, {}
     elseif in_header and line:match("^@@") == nil then
       if line:match("^new file mode") then
         status = "A"
@@ -269,14 +291,16 @@ local function style_diff(bufnr)
   flush_block()
   flush_file()
 
-  -- Code has its own syntax colours now, so +/- lines are marked by background only
+  -- Code has its own syntax colours now,
+  -- so +/- lines are marked by background only
   if file_row then
     pcall(vim.treesitter.stop, bufnr)
     vim.bo[bufnr].syntax = ""
   end
 
-  -- Conceal needs window options; the window shows the buffer once the job ends.
-  -- Set them local to this buffer, so later non-diff previews in the window stay unconcealed
+  -- Conceal needs window options; the window shows the buffer once the job
+  -- ends. Set them local to this buffer, so later non-diff previews in the
+  -- window stay unconcealed
   vim.schedule(function()
     for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
       vim.wo[win][0].conceallevel = 2
@@ -289,10 +313,15 @@ end
 function M.setup()
   -- :colorscheme clears these, so set them again after it
   local function set_diff_hl()
-    vim.api.nvim_set_hl(0, "TelescopeDiffFileLine", { link = "CursorLine", default = true })
-    vim.api.nvim_set_hl(0, "TelescopeDiffHunk", { link = "Comment", default = true })
-    vim.api.nvim_set_hl(0, "TelescopeDiffChange", { link = "DiffChange", default = true })
-    vim.api.nvim_set_hl(0, "TelescopeDiffText", { link = "DiffText", default = true })
+    local links = {
+      TelescopeDiffFileLine = "CursorLine",
+      TelescopeDiffHunk = "Comment",
+      TelescopeDiffChange = "DiffChange",
+      TelescopeDiffText = "DiffText",
+    }
+    for name, link in pairs(links) do
+      vim.api.nvim_set_hl(0, name, { link = link, default = true })
+    end
   end
   set_diff_hl()
   vim.api.nvim_create_autocmd("ColorScheme", { callback = set_diff_hl })
