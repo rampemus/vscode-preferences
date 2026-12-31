@@ -33,6 +33,14 @@ local function lsp_progress()
   return ""
 end
 
+local function git_commit_progress()
+  if not vim.g.git_commit_hunk then
+    return ""
+  end
+  vim.g.git_commit_hunk_spinner = (vim.g.git_commit_hunk_spinner or 0) % #spinners + 1
+  return spinners[vim.g.git_commit_hunk_spinner] .. " Git commit"
+end
+
 local function selection()
   local mode = vim.fn.mode()
   if mode ~= "v" and mode ~= "V" and mode ~= "\22" then
@@ -150,7 +158,7 @@ require("lualine").setup({
   sections = {
     lualine_a = { "mode" },
     lualine_b = { "branch", "diff" },
-    lualine_c = { "diagnostics", clipboard, qf, lsp_progress },
+    lualine_c = { "diagnostics", clipboard, qf, lsp_progress, git_commit_progress },
     lualine_x = { selection, "location", "encoding", "fileformat" },
     lualine_y = { "filetype", copilot },
     lualine_z = {

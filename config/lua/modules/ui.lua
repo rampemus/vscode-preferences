@@ -110,6 +110,28 @@ local function head_ref()
   return "HEAD~" .. vim.v.count + offset
 end
 
+-- Run `commit` from ~/.zsh_aliases for all staged changes in the project root
+local function commit_hunk()
+  local status = vim.b.gitsigns_status_dict
+  if not status then
+    vim.notify("Not in a git repository", vim.log.levels.WARN)
+    return
+  end
+  vim.g.git_commit_hunk = true
+  vim.notify("Committing staged changes...")
+  vim.system(
+    { "zsh", "-c", ". ~/.zsh_aliases; commit" },
+    { cwd = status.root, text = true },
+    vim.schedule_wrap(function(result)
+      vim.g.git_commit_hunk = false
+      local ok = result.code == 0
+      local output = ok and result.stdout or result.stderr .. result.stdout
+      local level = ok and vim.log.levels.INFO or vim.log.levels.ERROR
+      vim.notify(vim.trim(output), level)
+    end)
+  )
+end
+
 -- A more advanced configuration example that passes options to gitsigns
 vim.pack.add({ gh("lewis6991/gitsigns.nvim") })
 require("gitsigns").setup({
@@ -134,6 +156,7 @@ require("gitsigns").setup({
     end, "Reset git hunk")
     -- normal mode
     nmap("ghs", gs.stage_hunk, "git stage hunk")
+    nmap("ghc", commit_hunk, "commit staged changes")
     nmap("ghS", gs.stage_buffer, "git stage buffer")
     nmap("ghu", gs.reset_hunk, "git reset hunk")
     nmap("ghU", gs.reset_buffer_index, "git reset buffer index")
