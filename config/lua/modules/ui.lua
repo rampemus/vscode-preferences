@@ -113,15 +113,15 @@ end
 -- Run ~/.settings' commit.sh (claude writes the message) in the buffer's repo
 local function flow_commit()
   local dir = vim.fn.expand("%:p:h")
-  vim.notify("commit: asking claude for a message…")
+  -- vim.notify("commit: asking claude for a message…")
   -- Shows the "Git commit" spinner next to LSP progress in lualine
   vim.g.git_commit_hunk = true
   local script = vim.fn.expand("~/.settings/.claude/flow/commit.sh")
-  vim.system({ script }, { cwd = dir, text = true }, function(res)
+  vim.system({ script }, { cwd = dir, text = true }, function()
     vim.schedule(function()
       vim.g.git_commit_hunk = false
-      local out = vim.trim((res.stdout or "") .. "\n" .. (res.stderr or ""))
-      vim.notify(out, res.code == 0 and vim.log.levels.INFO or vim.log.levels.ERROR)
+      -- local out = vim.trim((res.stdout or "") .. "\n" .. (res.stderr or ""))
+      -- vim.notify(out, res.code == 0 and vim.log.levels.INFO or vim.log.levels.ERROR)
       require("gitsigns").refresh()
     end)
   end)
