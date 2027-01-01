@@ -110,26 +110,34 @@ local function head_ref()
   return "HEAD~" .. vim.v.count + offset
 end
 
--- Run `commit` from ~/.zsh_aliases for all staged changes in the project root
-local function commit_hunk()
-  local status = vim.b.gitsigns_status_dict
-  if not status then
-    vim.notify("Not in a git repository", vim.log.levels.WARN)
+-- Run the flow `commit` (claude writes the message) in the buffer's repo
+local function flow_commit()
+  local dir = vim.fn.expand("%:p:h")
+  vim.notify("commit: asking claude for a message…")
+  vim.system({ "zsh", "-c", "source ~/Projects/zsh/flow.zsh && commit" }, { cwd = dir, text = true }, function(res)
+    vim.schedule(function()
+      local out = vim.trim((res.stdout or "") .. "\n" .. (res.stderr or ""))
+      vim.notify(out, res.code == 0 and vim.log.levels.INFO or vim.log.levels.ERROR)
+      require("gitsigns").refresh()
+    end)
+  end)
+end
+
+-- Stage a hunk (or range) and commit it alone; refuse if other changes are staged
+local function commit_hunk(range)
+  local dir = vim.fn.expand("%:p:h")
+  if vim.system({ "git", "diff", "--cached", "--quiet" }, { cwd = dir }):wait().code ~= 0 then
+    vim.notify("commit: index already has staged changes, use ghC to commit them", vim.log.levels.WARN)
     return
   end
-  vim.g.git_commit_hunk = true
-  vim.notify("Committing staged changes...")
-  vim.system(
-    { "zsh", "-c", ". ~/.zsh_aliases; commit" },
-    { cwd = status.root, text = true },
-    vim.schedule_wrap(function(result)
-      vim.g.git_commit_hunk = false
-      local ok = result.code == 0
-      local output = ok and result.stdout or result.stderr .. result.stdout
-      local level = ok and vim.log.levels.INFO or vim.log.levels.ERROR
-      vim.notify(vim.trim(output), level)
-    end)
-  )
+  require("gitsigns").stage_hunk(range, {}, function(err)
+    if err then
+      return vim.schedule(function()
+        vim.notify(err, vim.log.levels.ERROR)
+      end)
+    end
+    vim.schedule(flow_commit)
+  end)
 end
 
 -- A more advanced configuration example that passes options to gitsigns
@@ -154,9 +162,24 @@ require("gitsigns").setup({
     vmap("ghu", function()
       gs.reset_hunk({ vim.fn.line("."), vim.fn.line("v") })
     end, "Reset git hunk")
+    vmap("ghc", function()
+      commit_hunk({ vim.fn.line("."), vim.fn.line("v") })
+    end, "Commit selected lines")
     -- normal mode
+    nmap("ghc", function()
+      commit_hunk(nil)
+    end, "git commit hunk")
+    nmap("ghC", flow_commit, "git commit staged")
+    -- Unstage everything in the repo, working tree untouched
+    nmap("ghR", function()
+      local res = vim.system({ "git", "reset", "--quiet" }, { cwd = vim.fn.expand("%:p:h") }):wait()
+      if res.code ~= 0 then
+        return vim.notify(res.stderr, vim.log.levels.ERROR)
+      end
+      vim.notify("git reset: index cleared")
+      gs.refresh()
+    end, "git unstage all")
     nmap("ghs", gs.stage_hunk, "git stage hunk")
-    nmap("ghc", commit_hunk, "commit staged changes")
     nmap("ghS", gs.stage_buffer, "git stage buffer")
     nmap("ghu", gs.reset_hunk, "git reset hunk")
     nmap("ghU", gs.reset_buffer_index, "git reset buffer index")
