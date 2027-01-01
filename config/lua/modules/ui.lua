@@ -110,13 +110,14 @@ local function head_ref()
   return "HEAD~" .. vim.v.count + offset
 end
 
--- Run the flow `commit` (claude writes the message) in the buffer's repo
+-- Run ~/.settings' commit.sh (claude writes the message) in the buffer's repo
 local function flow_commit()
   local dir = vim.fn.expand("%:p:h")
   vim.notify("commit: asking claude for a message…")
   -- Shows the "Git commit" spinner next to LSP progress in lualine
   vim.g.git_commit_hunk = true
-  vim.system({ "zsh", "-c", "source ~/Projects/zsh/flow.zsh && commit" }, { cwd = dir, text = true }, function(res)
+  local script = vim.fn.expand("~/.settings/.claude/flow/commit.sh")
+  vim.system({ script }, { cwd = dir, text = true }, function(res)
     vim.schedule(function()
       vim.g.git_commit_hunk = false
       local out = vim.trim((res.stdout or "") .. "\n" .. (res.stderr or ""))
